@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#171411">
+<title>MALİKÂNE — Bir Mirasın Gölgesi</title>
+<style>
+:root{--bg:#171411;--panel:#211d18;--panel2:#2b241d;--gold:#c5a46a;--cream:#e9dfc9;--muted:#a99b83;--line:#66543b;--red:#8b3d32}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--cream);font-family:Georgia,"Times New Roman",serif}
+button,input,select{font:inherit}button{color:var(--cream);background:#33291f;border:1px solid #806b49;border-radius:5px;padding:10px 13px;cursor:pointer}button:hover{background:#493827;border-color:var(--gold)}button:disabled{opacity:.4;cursor:default}
+#game{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#3b3023 0%,#171411 75%)}
+#scene{display:block;width:100%;height:100%;touch-action:none}
+#topbar{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:linear-gradient(#100e0de8,#100e0d00);pointer-events:none}
+.brand{font-size:17px;letter-spacing:4px;color:#d6bd8c;text-shadow:0 2px 8px #000}.roomname{font-size:12px;color:#d2c5ad;letter-spacing:1px}
+.top-actions{display:flex;gap:7px;pointer-events:auto}.top-actions button{font-size:12px;padding:8px 10px;background:#211c17dd}
+#hint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#15120fe8;border:1px solid #6c583b;border-radius:20px;padding:8px 15px;font-size:13px;color:#e2d4b9;white-space:nowrap;max-width:90%;text-align:center;pointer-events:none}
+#interact{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);display:none;min-width:150px;background:#2b241deF;border-color:var(--gold);box-shadow:0 5px 20px #0009}
+#joystick{position:absolute;left:22px;bottom:24px;width:112px;height:112px;border-radius:50%;background:#17130f88;border:1px solid #9a8057aa;touch-action:none;display:none}
+#stick{position:absolute;left:34px;top:34px;width:44px;height:44px;border-radius:50%;background:#c3a36b99;border:1px solid #e4c994;box-shadow:0 2px 12px #0008}
+#mobile-help{position:absolute;bottom:28px;right:18px;color:#c9b99588;font:11px Arial;display:none}
+#modalroot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#080706b8;z-index:30}
+.modal{width:min(620px,96vw);max-height:90vh;overflow:auto;background:linear-gradient(145deg,#30271f,#191512);border:1px solid #9b8056;box-shadow:0 20px 70px #000c;padding:24px;border-radius:8px}
+.modal h1,.modal h2{margin:0 0 12px;color:#dfc58f;font-weight:normal;letter-spacing:2px}.modal h1{font-size:27px}.modal h2{font-size:21px}.modal p{line-height:1.55;color:#ded2bc}.eyebrow{color:#b99b68;font:11px Arial;letter-spacing:2px;text-transform:uppercase;margin-bottom:9px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.field{display:grid;gap:6px;margin:12px 0;color:#cdbb99;font-size:13px}.field input,.field select{background:#17130f;color:#eee0c7;border:1px solid #66543b;padding:10px;border-radius:4px;min-width:0}
+.portraits{display:flex;gap:8px}.portrait{flex:1;text-align:center;padding:10px;border:1px solid #695638;border-radius:5px;background:#1a1511;cursor:pointer}.portrait.selected{border-color:#e0bd7b;background:#493825}.swatches{display:flex;gap:8px}.swatch{width:30px;height:30px;border-radius:50%;border:2px solid #bba77f;cursor:pointer}.swatch.selected{outline:2px solid #fff;outline-offset:2px}
+.rule{height:1px;background:#655038;margin:17px 0}
+.paper{background:#d9c9a8;color:#30251b;padding:22px 24px;box-shadow:inset 0 0 20px #806b4b;border:1px solid #b39a6e;font-family:Georgia,serif;line-height:1.65}
+.paper h3{font-weight:normal;text-align:center;letter-spacing:2px;margin:0 0 14px}
+.note{font-size:12px;color:#b9a98d}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.tabs button{font-size:12px;padding:8px 10px}.tabs button.active{background:#765b35;border-color:#d0ad70}
+.listitem{padding:10px 0;border-bottom:1px solid #574631}.listitem strong{color:#e0c58d}.listitem small{display:block;color:#b5a58b;margin-top:4px;line-height:1.4}
+#toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:#19140feF;border:1px solid #a58a5a;padding:10px 16px;border-radius:5px;z-index:5;display:none;font-size:13px;max-width:90%;text-align:center}
+#startscreen{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(#100d0dbb,#100d0de8),radial-gradient(ellipse at 50% 45%,#6a5030,#171411)}
+.startcard{width:min(650px,96vw);text-align:center;padding:28px 26px;border:1px solid #8d734c;background:#1c1713ed;box-shadow:0 20px 80px #000b}
+.startcard h1{font-size:clamp(34px,7vw,58px);font-weight:normal;letter-spacing:8px;color:#d7bd8b;margin:0}
+.startcard .sub{letter-spacing:3px;color:#a88b5c;font-size:11px;margin:10px 0 24px}
+.startcard p{color:#d2c5ad;line-height:1.6;max-width:500px;margin:0 auto 20px}
+.startcard button{min-width:180px;padding:12px 20px;letter-spacing:1px}
+.hidden{display:none!important}
+@media(min-width:800px){#joystick{display:none!important}#mobile-help{display:block}#hint{bottom:18px}}
+@media(max-width:700px){#topbar{padding:8px}.brand{font-size:13px;letter-spacing:2px}.top-actions button{font-size:10px;padding:7px 8px}.roomname{display:none}.modal{padding:18px}.startcard{padding:24px 18px}#hint{bottom:12px;font-size:11px}#interact{bottom:145px}}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="scene"></canvas>
+  <div id="topbar">
+    <div><div class="brand">MALİKÂNE</div><div class="roomname" id="roomlabel">GİRİŞ SALONU</div></div>
+    <div class="top-actions">
+      <button id="journalBtn">✦ Defter</button><button id="bagBtn">Envanter</button><button id="menuBtn">☰ Menü</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <button id="interact">İncele</button>
+  <div id="joystick"><div id="stick"></div></div>
+  <div id="mobile-help">WASD / yön tuşları · E: etkileşim</div>
+  <div id="hint">Malikânenin sessizliğini dinle. Her şeyin bir nedeni var.</div>
+  <div id="modalroot" class="hidden"></div>
+  <div id="startscreen">
+    <div class="startcard">
+      <div class="eyebrow">Bir gotik dedektiflik hikâyesi</div>
+      <h1>MALİKÂNE</h1>
+      <div class="sub">BİR MİRASIN GÖLGESİ</div>
+      <p>İngiltere, 1897. Lord Arthur Blackwood'un vasiyeti, birbirini tanımayan dört kişiyi aynı çatı altında toplamıştır. Sen de onlardan birisin. Fakat neden çağrıldığını henüz bilmiyorsun.</p>
+      <button id="newGame">Yeni oyun</button>
+      <div style="margin-top:12px"><button id="continueGame" class="hidden">Kaldığın yerden devam et</button></div>
+      <div class="note" style="margin-top:20px">Tek oyunculu ön sürüm · Giriş Salonu, Kütüphane ve Çalışma Odası</div>
+    </div>
+  </div>
+</div>
+<script>
+(()=> {
+"use strict";
+const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
+const modalroot=document.getElementById('modalroot'),hint=document.getElementById('hint'),interactBtn=document.getElementById('interact'),toastEl=document.getElementById('toast');
+let W=0,H=0,dpr=1,keys={},touchVec={x:0,y:0},last=0,toastTimer=0,modalOpen=false;
+const SAVE_KEY='malikane_single_v1';
+const state={
+ started:false,room:'hall',player:{x:0,y:0,name:'Edmund',gender:'Erkek',coat:0},inventory:[],clues:[],connections:[],
+ flags:{letter:false,portrait:false,clockSolved:false,libraryUnlocked:false,ledger:false,diary:false,studyUnlocked:false,will:false,ending:false},
+ journalTab:'clues',endingChoice:null
+};
+const roomNames={hall:'GİRİŞ SALONU',library:'KÜTÜPHANE',study:'ÇALIŞMA ODASI'};
+const palette=['#28343a','#4a3430','#334438','#4a4140'];
+const rooms={
+ hall:{bounds:{w:10,h:8},floor:'#65513b',objects:[
+  {id:'letter',x:2.1,y:2.0,label:'Mühürlü mektup',kind:'paper'},
+  {id:'portrait',x:7.5,y:1.8,label:'Lord Blackwood’un portresi',kind:'portrait'},
+  {id:'clock',x:7.4,y:5.3,label:'Büyük saat',kind:'clock'},
+  {id:'librarydoor',x:9.0,y:3.9,label:'Kütüphane kapısı',kind:'door'},
+  {id:'studydoor',x:1.0,y:4.0,label:'Çalışma odası kapısı',kind:'door'}
+ ]},
+ library:{bounds:{w:10,h:8},floor:'#574334',objects:[
+  {id:'ledger',x:2.2,y:2.0,label:'Aile kayıt defteri',kind:'book'},
+  {id:'diary',x:7.1,y:2.0,label:'Arthur’un notu',kind:'paper'},
+  {id:'shelf',x:4.9,y:1.1,label:'Eski kitaplık',kind:'shelf'},
+  {id:'hallreturn',x:9.0,y:4.0,label:'Giriş salonuna dön',kind:'door'}
+ ]},
+ study:{bounds:{w:10,h:8},floor:'#4a3a2e',objects:[
+  {id:'will',x:5.0,y:2.0,label:'Vasiyetname',kind:'paper'},
+  {id:'desk',x:2.1,y:4.1,label:'Yazı masası',kind:'desk'},
+  {id:'photograph',x:7.5,y:4.1,label:'Eski fotoğraf',kind:'photo'},
+  {id:'hallreturn2',x:9.0,y:6.0,label:'Giriş salonuna dön',kind:'door'}
+ ]}
+};
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+window.addEventListener('resize',resize);resize();
+function iso(x,y){const scale=Math.min(W/19,H/12)*0.93;return {x:W/2+(x-y)*scale*.72,y:H*.52+(x+y)*scale*.36,scale}}
+function worldToScreen(x,y){return iso(x-state.player.x+5,y-state.player.y+4)}
+function poly(points,fill,stroke='#201810',lw=1){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
+function line(x1,y1,x2,y2,color='#241a12',w=2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()}
+function ellipse(x,y,rx,ry,color){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
+function drawRoom(){
+ const room=rooms[state.room],s=Math.min(W/19,H/12)*.93;
+ ctx.clearRect(0,0,W,H);
+ // ambient background
+ const grd=ctx.createRadialGradient(W*.5,H*.46,20,W*.5,H*.5,Math.max(W,H)*.72);grd.addColorStop(0,'#51402d');grd.addColorStop(1,'#100e0c');ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
+ // isometric floor
+ const a=iso(0,0),b=iso(10,0),c=iso(10,8),d=iso(0,8);
+ poly([a,b,c,d],room.floor,'#20170f',2);
+ // floor tiles
+ for(let x=0;x<=10;x++){let p1=iso(x,0),p2=iso(x,8);line(p1.x,p1.y,p2.x,p2.y,'#c3a47a18',1)}
+ for(let y=0;y<=8;y++){let p1=iso(0,y),p2=iso(10,y);line(p1.x,p1.y,p2.x,p2.y,'#c3a47a18',1)}
+ // back walls
+ const h= s*1.45;
+ poly([a,b,{x:b.x,y:b.y-h},{x:a.x,y:a.y-h}],'#33271f','#1a120d',2);
+ poly([a,d,{x:d.x,y:d.y-h},{x:a.x,y:a.y-h}],'#49382b','#1a120d',2);
+ // wall panels / wainscot
+ for(let i=0;i<10;i++){let p=iso(i+.5,0);line(p.x,p.y-h*.78,p.x,p.y-h*.12,'#9b7950aa',1)}
+ for(let i=0;i<8;i++){let p=iso(0,i+.5);line(p.x,p.y-h*.78,p.x,p.y-h*.12,'#9b795066',1)}
+ // chandeliers / wall lights
+ drawLamp(iso(5,0).x,iso(5,0).y-h*.72,0.75);
+ drawLamp(iso(0,4).x+10,iso(0,4).y-h*.5,0.45);
+ // room-specific decor
+ if(state.room==='hall'){
+   // grand staircase
+   const p=iso(5.2,1.1);poly([{x:p.x-s*.95,y:p.y-s*.18},{x:p.x+s*.65,y:p.y+s*.2},{x:p.x+s*1.8,y:p.y-s*.32},{x:p.x+s*.2,y:p.y-s*.72}],'#493326','#1a120d',2);
+   for(let i=0;i<5;i++){let q=iso(5.0+i*.18,1.2+i*.32);line(q.x-s*.6,q.y-s*.18,q.x+s*.75,q.y+s*.1,'#b28c5a',2)}
+   // runner
+   poly([iso(4.2,2.0),iso(5.3,2.6),iso(6.5,1.9),iso(5.4,1.3)],'#743d32','#b18a5a',1);
+ } else if(state.room==='library'){
+   // tall bookcases
+   for(let i=0;i<4;i++){let p=iso(1.3+i*2.2,.3);ctx.fillStyle='#291b14';ctx.fillRect(p.x-18,p.y-s*1.25,36,s*1.25);ctx.strokeStyle='#9c7547';ctx.strokeRect(p.x-18,p.y-s*1.25,36,s*1.25);
+    for(let row=0;row<4;row++){line(p.x-16,p.y-s*(1.0-row*.28),p.x+16,p.y-s*(1.0-row*.28),'#b18c5c',2);for(let j=0;j<5;j++){ctx.fillStyle=['#793e32','#455044','#a17b45','#34404a'][((i+j+row)%4)];ctx.fillRect(p.x-14+j*6,p.y-s*(.96-row*.28),4,s*.2)}}}
+ }else{
+   let p=iso(4.5,1.2);ctx.fillStyle='#261810';ctx.fillRect(p.x-34,p.y-s*.8,68,s*.55);ctx.strokeStyle='#9b7548';ctx.strokeRect(p.x-34,p.y-s*.8,68,s*.55);
+   line(p.x-34,p.y-s*.25,p.x+34,p.y-s*.25,'#9b7548',3);
+ }
+ // objects
+ for(const o of room.objects)drawObject(o);
+ // player
+ drawPlayer();
+ // vignette
+ const v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.18,W/2,H/2,Math.max(W,H)*.7);v.addColorStop(0,'#0000');v.addColorStop(1,'#050403a8');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+}
+function drawLamp(x,y,r){ellipse(x,y,18*r,8*r,'#d49c4c18');ellipse(x,y,8*r,4*r,'#e9b96b33');line(x,y-4*r,x,y+5*r,'#c59b60',2);ellipse(x,y-6*r,3*r,5*r,'#f4c77b')}
+function drawObject(o){
+ const p=worldToScreen(o.x,o.y),s=p.scale;let x=p.x,y=p.y;
+ // shadow
+ ellipse(x,y+4, s*.45,s*.18,'#08060488');
+ if(o.kind==='paper'||o.kind==='book'){
+  poly([{x:x-s*.32,y:y-s*.18},{x:x+s*.25,y:y-s*.34},{x:x+s*.42,y:y-s*.13},{x:x-s*.16,y:y+s*.02}],o.kind==='book'?'#704a2e':'#d2bd91','#302014',1);
+  if(o.kind==='book')line(x-s*.1,y-s*.18,x+s*.08,y-s*.26,'#d8bd82',1);
+ }else if(o.kind==='portrait'||o.kind==='photo'){
+  ctx.fillStyle='#3b261a';ctx.fillRect(x-s*.32,y-s*.85,s*.64,s*.72);ctx.strokeStyle='#c09a5c';ctx.lineWidth=3;ctx.strokeRect(x-s*.32,y-s*.85,s*.64,s*.72);
+  ellipse(x,y-s*.59,s*.09,s*.12,'#b99a70');ctx.fillStyle='#1b1715';ctx.fillRect(x-s*.15,y-s*.46,s*.3,s*.25);
+ }else if(o.kind==='clock'){
+  ctx.fillStyle='#39251a';ctx.fillRect(x-s*.2,y-s*.85,s*.4,s*.82);ctx.strokeStyle='#b38a50';ctx.lineWidth=3;ctx.strokeRect(x-s*.2,y-s*.85,s*.4,s*.82);ellipse(x,y-s*.63,s*.14,s*.14,'#d4c39d');line(x,y-s*.63,x,y-s*.73,'#4c3927',2);line(x,y-s*.63,x+s*.08,y-s*.59,'#4c3927',2);
+ }else if(o.kind==='door'){
+  ctx.fillStyle='#21150f';ctx.fillRect(x-s*.33,y-s*.95,s*.66,s*.95);ctx.strokeStyle='#a27b4b';ctx.lineWidth=3;ctx.strokeRect(x-s*.33,y-s*.95,s*.66,s*.95);ellipse(x+s*.22,y-s*.45,3,3,'#d4ae6c');
+ }else if(o.kind==='shelf'){
+  ctx.fillStyle='#352216';ctx.fillRect(x-s*.48,y-s*.65,s*.96,s*.62);ctx.strokeStyle='#a17b4b';ctx.strokeRect(x-s*.48,y-s*.65,s*.96,s*.62);
+ }else if(o.kind==='desk'){
+  ctx.fillStyle='#4b2c19';ctx.fillRect(x-s*.48,y-s*.42,s*.96,s*.3);line(x-s*.38,y-s*.12,x-s*.38,y+s*.15,'#2b1b12',5);line(x+s*.38,y-s*.12,x+s*.38,y+s*.15,'#2b1b12',5);
+ }
+ // interact halo if nearby
+ if(distance(state.player,o)<1.25){ellipse(x,y-s*.15,s*.5,s*.18,'#d6b77b22');}
+}
+function drawPlayer(){
+ const p=worldToScreen(state.player.x,state.player.y),s=p.scale,x=p.x,y=p.y;
+ ellipse(x,y+5,s*.24,s*.11,'#07060599');
+ // coat
+ ctx.fillStyle=palette[state.player.coat||0];poly([{x:x-s*.18,y:y-s*.38},{x:x+s*.18,y:y-s*.38},{x:x+s*.23,y:y-s*.04},{x:x,y:y+s*.04},{x:x-s*.23,y:y-s*.04}],ctx.fillStyle,'#120e0b',1);
+ ellipse(x,y-s*.48,s*.12,s*.13,'#c39b77');ellipse(x,y-s*.49,s*.13,s*.1,'#29201a');
+ line(x,y-s*.28,x,y-s*.08,'#d6c5a5',2);
+}
+function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+let nearest=null;
+function updateNearest(){const objs=rooms[state.room].objects;nearest=null;let d=1.35;for(const o of objs){let nd=distance(state.player,o);if(nd<d){d=nd;nearest=o}}
+ if(nearest){interactBtn.style.display='block';interactBtn.textContent='İncele · '+nearest.label}else interactBtn.style.display='none'}
+function toast(msg){toastEl.textContent=msg;toastEl.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.display='none',2600)}
+function addClue(id,title,desc){if(!state.clues.some(c=>c.id===id)){state.clues.push({id,title,desc});toast('Deftere eklendi: '+title)}}
+function addItem(id,name,desc){if(!state.inventory.some(i=>i.id===id)){state.inventory.push({id,name,desc});toast('Envantere eklendi: '+name)}}
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(d){Object.assign(state,d);return true}}catch(e){}return false}
+function changeRoom(room){state.room=room;state.player.x=room==='hall'?5:room==='library'?5:5;state.player.y=room==='hall'?6:room==='library'?6:6;document.getElementById('roomlabel').textContent=roomNames[room];hint.textContent=room==='hall'?'Dört duvar, bir vasiyet ve durmuş bir saat.':room==='library'?'Kitapların arasında birileri gerçeği saklamış.':'Arthur’un çalışma odası. Burada her şey bir iz bırakmış.';save()}
+function openModal(html){modalroot.innerHTML='<div class="modal">'+html+'</div>';modalroot.classList.remove('hidden');modalOpen=true}
+function closeModal(){modalroot.classList.add('hidden');modalroot.innerHTML='';modalOpen=false}
+function inspect(id){
+ const f=state.flags;
+ if(id==='letter'){
+  if(!f.letter){f.letter=true;addClue('invitation','Mühürlü davet','Lord Arthur Blackwood, dört kişiyi aynı gün malikâneye çağırmış. Mektubun altındaki not: “Saatin sustuğu vakitte, geçmiş yeniden konuşacak.”');addItem('letter','Mühürlü davet','Arthur Blackwood’un imzasını taşıyan mektup.')}
+  openModal(`<div class="eyebrow">Giriş salonu · Buluntu 01</div><div class="paper"><h3>BLACKWOOD MALİKÂNESİ</h3>Bu mektubun muhatabına,<br><br>Lord Arthur Blackwood’un son arzusu gereğince, sizi aile mülkünde yapılacak vasiyet açıklamasına davet ediyoruz. Belirtilen gün ve saatte hazır bulunmanız rica olunur.<br><br>Bir hususu özellikle belirtmeliyim: Lord Blackwood, adınızın vasiyete bizzat kendi eliyle eklendiğini söylemiştir.<br><br><em>“Saatin sustuğu vakitte, geçmiş yeniden konuşacak.”</em><br><br>Saygılarımla,<br>H. Whitmore<br>Vekil</div><div class="row" style="justify-content:flex-end;margin-top:15px"><button onclick="window.__closeModal()">Kapat</button></div>`);
+ }else if(id==='portrait'){
+  f.portrait=true;addClue('portrait','Lord Arthur Blackwood','Portredeki adamın bakışları sert. Çerçevenin arkasında eski bir tarih kazılı: 14 Ekim 1879.');openModal(`<div class="eyebrow">Giriş salonu · Buluntu 02</div><h2>Lord Arthur Blackwood</h2><p>Portrede, altmışlı yaşlarında, dik duruşlu bir adam görülüyor. Elini bastonunun üzerine koymuş. Ressamın imzası silinmiş; çerçevenin arkasına kazınmış tarih ise dikkat çekici: <strong>14 Ekim 1879.</strong></p><p class="note">Bu tarihin neden önemli olduğunu henüz bilmiyorsun.</p><div class="row" style="justify-content:flex-end"><button onclick="window.__closeModal()">Kapat</button></div>`);
+ }else if(id==='clock'){
+  if(!f.ledger||!f.diary){openModal(`<div class="eyebrow">Giriş salonu · Mekanizma</div><h2>Durmuş saat</h2><p>Saatin akrep ve yelkovanı sekizi yirmi geçeyi gösteriyor. Camın altında küçük bir yazı var: “Vakti bilmeyen, kapıyı bulamaz.”</p><p class="note">Saatin ayarını çözmek için başka bir yerde ipucu aramalısın.</p><div class="row" style="justify-content:flex-end"><button onclick="window.__closeModal()">Kapat</button></div>`);return}
+  openClockPuzzle();
+ }else if(id==='librarydoor'){
+  changeRoom('library');
+ }else if(id==='studydoor'){
+  if(!f.studyUnlocked){toast('Çalışma odasının kapısı kilitli. Önce saati çözmelisin.');return}changeRoom('study');
+ }else if(id==='ledger'){
+  f.ledger=true;addClue('ledger','Blackwood aile kayıtları','Aile defterinde 14 Ekim 1879 tarihli bir kayıt var: “Saat 8.20 — E. Vale, aileye kabul edildi.” Ancak kaydın üzeri sonradan çizilmiş.');addItem('ledger','Aile kayıt defteri','14 Ekim 1879 tarihli, üzeri çizilmiş kayıt.');openModal(`<div class="eyebrow">Kütüphane · Buluntu 03</div><div class="paper"><h3>BLACKWOOD AİLE KAYITLARI</h3><p>14 Ekim 1879</p><p>Saat 8.20 — E. Vale, aileye kabul edildi.</p><p>Bu kaydın altına daha sonra tek bir cümle eklenmiş, ardından aceleyle üzeri çizilmiş:</p><p><em>“Kan bağı, her zaman kayıtlarda aranmaz.”</em></p><p>Sayfanın kenarında Arthur’un el yazısıyla bir not var: “O gece saat durmuştu.”</p></div><div class="row" style="justify-content:flex-end;margin-top:15px"><button onclick="window.__closeModal()">Kapat</button></div>`);
+ }else if(id==='diary'){
+  f.diary=true;addClue('diary','Arthur’un kişisel notu','Arthur, 14 Ekim 1879 gecesi saat 8.20’de bir karar verdiğini yazmış. “O saati yeniden çalıştırırsam, kapı açılacak.”');addItem('diary','Kişisel not','Arthur’un 14 Ekim 1879 tarihli notu.');openModal(`<div class="eyebrow">Kütüphane · Buluntu 04</div><div class="paper"><h3>ÖZEL NOT</h3><p>14 Ekim 1879</p><p>Bu gece verdiğim kararın bedelini bir gün ödeyeceğim. E. Vale’in adını kayda geçirdim. Saat 8.20’yi gösteriyordu.</p><p>Yıllar geçse de o anı unutmayacağım. Saat yeniden çalışırsa, çalışma odasının kapısı açılacak.</p><p><em>A.B.</em></p></div><div class="row" style="justify-content:flex-end;margin-top:15px"><button onclick="window.__closeModal()">Kapat</button></div>`);
+ }else if(id==='shelf'){
+  openModal(`<div class="eyebrow">Kütüphane</div><h2>Eski kitaplık</h2><p>Tozlu ciltlerin arasında bir boşluk var. Bir kitap yakın zamanda çıkarılmış gibi. Arka tahtaya ince bir çizik kazınmış: <em>“Aynı gece. Aynı vakit. Aynı isim.”</em></p><div class="row" style="justify-content:flex-end"><button onclick="window.__closeModal()">Kapat</button></div>`);
+ }else if(id==='hallreturn'||id==='hallreturn2'){changeRoom('hall')}
+ else if(id==='will'){
+  f.will=true;addClue('will','Arthur’un vasiyetnamesi','Vasiyette dört mirasçı yer alıyor. Son isim, aile kayıtlarında bulunmayan ana karakter. Arthur bu kişinin “gerçek başlangıcı” öğrenmesini istemiş.');addItem('will','Vasiyetname','Dört mirasçının adını içeren resmî belge.');openModal(`<div class="eyebrow">Çalışma odası · Buluntu 05</div><div class="paper"><h3>SON VASİYET VE TEREKE</h3><p>Ben, Arthur Blackwood, aklım ve iradem yerindeyken son arzumu beyan ederim.</p><p>Mülküm ve şahsi arşivim, aşağıda isimleri yazılı dört kişi arasında paylaştırılacaktır.</p><p>Üç isim eski aile kayıtlarında yer almaktadır. Dördüncü isim ise bu kayıtlarda yoktur.</p><p>Bu kişi, kendisine bırakılan payın nedenini öğrenmeden hiçbir belgeyi imzalamamalıdır.</p><p><em>“Ona bir miras değil, başlangıcını bırakıyorum.”</em></p><p style="text-align:right">Arthur Blackwood</p></div><div class="row" style="justify-content:flex-end;margin-top:15px"><button onclick="window.__closeModal()">Kapat</button></div>`);
+ }else if(id==='desk'){
+  addClue('desk','Masanın çekmecesi','Çekmecede dört ayrı mühür izi var. Birinin üzerindeki arma, ana karakterin mektubundaki mühürle aynı.');openModal(`<div class="eyebrow">Çalışma odası · İnceleme</div><h2>Kilitli çekmece</h2><p>Çekmecede dört mühür izi bulunuyor. Üçü Blackwood armasını taşıyor. Dördüncüsü ise davet mektubundaki işaretle aynı: ortasında küçük bir yıldız bulunan daire.</p><p>Çekmeceyi açmak için henüz yeterli bilgi yok.</p><div class="row" style="justify-content:flex-end"><button onclick="window.__closeModal()">Kapat</button></div>`);
+ }else if(id==='photograph'){
+  addClue('photo','Eski aile fotoğrafı','Fotoğrafta üç Blackwood ve yüzü kesilmiş bir çocuk var. Arka yüzünde “Dördüncü kişi unutulmayacak” yazıyor.');openModal(`<div class="eyebrow">Çalışma odası · Buluntu 06</div><h2>Kesilmiş fotoğraf</h2><p>Fotoğrafta üç yetişkin Blackwood ailesi üyesi, yanında da yüzü makasla kesilmiş bir çocuk var. Arka yüzünde şu cümle yazıyor:</p><div class="paper"><em>“Dördüncü kişi unutulmayacak. Bir gün kendi adını bulacak.”</em></div><div class="row" style="justify-content:flex-end;margin-top:15px"><button onclick="window.__closeModal()">Kapat</button></div>`);
+ }
+ save();
+}
+window.__closeModal=closeModal;
+function openClockPuzzle(){
+ openModal(`<div class="eyebrow">Giriş salonu · Hikâyeye bağlı bulmaca</div><h2>Saati yeniden çalıştır</h2><p>Aile kayıtları ve Arthur’un notu aynı tarihi ve aynı saati işaret ediyor. Saati o ana getirmen gerekiyor.</p><div style="display:flex;gap:12px;justify-content:center;align-items:center;margin:22px 0"><button id="hourDown">−</button><div id="hourVal" style="font-size:42px;color:#e1c58e;min-width:54px;text-align:center">08</div><span style="font-size:32px">:</span><div id="minVal" style="font-size:42px;color:#e1c58e;min-width:54px;text-align:center">00</div><button id="minUp">+</button></div><div class="row" style="justify-content:center"><button id="hourUp">Saat +</button><button id="minDown">Dakika −</button></div><p class="note" style="text-align:center">İpucu: İki ayrı belgede tekrarlanan vakti bul.</p><div class="row" style="justify-content:space-between;margin-top:18px"><button id="clockClose">Vazgeç</button><button id="clockSubmit">Saati kur</button></div>`);
+ let h=8,m=0;
+ const hv=()=>document.getElementById('hourVal').textContent=String(h).padStart(2,'0');
+ const mv=()=>document.getElementById('minVal').textContent=String(m).padStart(2,'0');
+ document.getElementById('hourDown').onclick=()=>{h=(h+11)%12+1;hv()};
+ document.getElementById('hourUp').onclick=()=>{h=h%12+1;hv()};
+ document.getElementById('minUp').onclick=()=>{m=(m+5)%60;mv()};
+ document.getElementById('minDown').onclick=()=>{m=(m+55)%60;mv()};
+ document.getElementById('clockClose').onclick=closeModal;
+ document.getElementById('clockSubmit').onclick=()=>{if(h===8&&m===20){state.flags.clockSolved=true;state.flags.studyUnlocked=true;closeModal();addClue('clock','Saat mekanizması','Saat 8.20’ye getirildi. İç mekanizmadan gelen tıkırtıyla çalışma odasının kilidi açıldı.');toast('Bir kilit açıldı. Çalışma odasına giden kapı artık açık.');save()}else{closeModal();toast('Mekanizma sertçe tıkırdadı. Yanlış vakit. Bir engel tetiklendi.');hint.textContent='Saatin dişlileri sıkıştı. Bir süre sonra yeniden deneyebilirsin.';setTimeout(()=>hint.textContent='İpuçlarını karşılaştır. Aynı tarih, aynı vakit.',3000)}};
+}
+function showJournal(){
+ const tabs=[['clues','İpuçları'],['connections','Bağlantılar'],['inventory','Belgeler'],['notes','Notlar']];
+ let tab=state.journalTab||'clues';
+ let content='';
+ if(tab==='clues')content=state.clues.length?state.clues.map(c=>`<div class="listitem"><strong>${esc(c.title)}</strong><small>${esc(c.desc)}</small></div>`).join(''):'<p class="note">Henüz bir ipucu bulunmadı. Etrafı incelemeye başla.</p>';
+ if(tab==='connections'){
+  let links=[];
+  if(state.clues.some(c=>c.id==='ledger')&&state.clues.some(c=>c.id==='diary'))links.push(['14 Ekim 1879 ↔ 8.20','Aile kayıtları ve Arthur’un notu aynı geceyi işaret ediyor. Bu iki belge birbirini doğruluyor.']);
+  if(state.clues.some(c=>c.id==='portrait')&&state.clues.some(c=>c.id==='ledger'))links.push(['Portredeki tarih ↔ Aile kaydı','Portredeki 14 Ekim 1879 tarihi, aile kayıtlarındaki olayla aynı.']);
+  if(state.clues.some(c=>c.id==='will')&&state.clues.some(c=>c.id==='photo'))links.push(['Dördüncü mirasçı ↔ Fotoğraftaki çocuk','Vasiyetteki kayıtsız mirasçı ile fotoğraftaki yüzü kesilmiş çocuk arasında olası bir bağ var.']);
+  content=links.length?links.map(l=>`<div class="listitem"><strong>${esc(l[0])}</strong><small>${esc(l[1])}</small></div>`).join(''):'<p class="note">Bağlantılar, yeterli ipucu toplandığında burada otomatik belirecek.</p>';
+ }
+ if(tab==='inventory')content=state.inventory.length?state.inventory.map(i=>`<div class="listitem"><strong>${esc(i.name)}</strong><small>${esc(i.desc)}</small></div>`).join(''):'<p class="note">Envanter boş.</p>';
+ if(tab==='notes')content=`<textarea id="playerNotes" style="width:100%;min-height:150px;background:#17130f;color:#e8dcc4;border:1px solid #66543b;padding:12px;border-radius:4px" placeholder="Kendi teorilerini buraya yaz...">${esc(state.playerNotes||'')}</textarea><div class="note">Notların bu cihazda otomatik saklanır.</div>`;
+ openModal(`<div class="eyebrow">Araştırma arşivi</div><h2>Dedektif Defteri</h2><div class="tabs">${tabs.map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'active':''}">${t[1]}</button>`).join('')}</div><div style="min-height:170px">${content}</div><div class="rule"></div><div class="row" style="justify-content:space-between"><span class="note">${state.clues.length} ipucu · ${state.inventory.length} belge/eşya</span><button id="journalClose">Kapat</button></div>`);
+ modalroot.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(document.getElementById('playerNotes')){state.playerNotes=document.getElementById('playerNotes').value;save()}state.journalTab=b.dataset.tab;showJournal()});
+ document.getElementById('journalClose').onclick=()=>{if(document.getElementById('playerNotes'))state.playerNotes=document.getElementById('playerNotes').value;save();closeModal()};
+}
+function showInventory(){state.journalTab='inventory';showJournal()}
+function showMenu(){openModal(`<div class="eyebrow">Oyun menüsü</div><h2>MALİKÂNE</h2><p>İlerleme otomatik olarak bu tarayıcıya kaydedilir.</p><div class="row"><button id="resume">Oyuna dön</button><button id="saveExit">Kaydet ve ana menü</button><button id="restart">Baştan başla</button></div><div class="rule"></div><p class="note">Kontroller: Mobilde sol alttaki joystick. Bilgisayarda WASD veya yön tuşları. E tuşu ya da ekrandaki İncele düğmesi etkileşim içindir.</p>`);
+ document.getElementById('resume').onclick=closeModal;
+ document.getElementById('saveExit').onclick=()=>{save();closeModal();document.getElementById('startscreen').classList.remove('hidden')};
+ document.getElementById('restart').onclick=()=>{if(confirm('Mevcut ilerleme silinip yeni oyun başlatılsın mı?')){localStorage.removeItem(SAVE_KEY);location.reload()}};
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function createCharacter(){
+ openModal(`<div class="eyebrow">Yeni oyun · Karakter oluştur</div><h2>Mirasçı</h2><p>Arthur Blackwood seni neden vasiyetine ekledi? Bunu henüz sen de bilmiyorsun.</p><div class="field">Adın<input id="charName" maxlength="18" value="Edmund"></div><div class="field">Cinsiyet<select id="charGender"><option>Erkek</option><option>Kadın</option><option>Belirtmek istemiyorum</option></select></div><div class="field">Palto rengi<div class="swatches">${palette.map((c,i)=>`<div class="swatch ${i===0?'selected':''}" data-color="${i}" style="background:${c}"></div>`).join('')}</div></div><p class="note">Görünüş seçimi ilk sürümde palto rengiyle sınırlıdır; karakter portresi ve animasyonlar prototip çizimidir.</p><div class="row" style="justify-content:flex-end"><button id="begin">Malikâneye gir</button></div>`);
+ let coat=0;modalroot.querySelectorAll('[data-color]').forEach(el=>el.onclick=()=>{coat=+el.dataset.color;modalroot.querySelectorAll('[data-color]').forEach(e=>e.classList.remove('selected'));el.classList.add('selected')});
+ document.getElementById('begin').onclick=()=>{state.started=true;state.player.name=document.getElementById('charName').value.trim()||'Mirasçı';state.player.gender=document.getElementById('charGender').value;state.player.coat=coat;state.room='hall';state.player.x=5;state.player.y=6;closeModal();document.getElementById('startscreen').classList.add('hidden');hint.textContent='Giriş salonundasın. Masanın üzerindeki mektubu incele.';save();toast('İngiltere, 1897. Blackwood Malikânesi.');};
+}
+function interact(){if(nearest)inspect(nearest.id)}
+interactBtn.addEventListener('click',interact);
+document.getElementById('journalBtn').onclick=showJournal;
+document.getElementById('bagBtn').onclick=showInventory;
+document.getElementById('menuBtn').onclick=showMenu;
+document.getElementById('newGame').onclick=createCharacter;
+document.getElementById('continueGame').onclick=()=>{if(load()){document.getElementById('startscreen').classList.add('hidden');document.getElementById('roomlabel').textContent=roomNames[state.room];toast('Kaldığın yerden devam ediyorsun.')}};
+if(localStorage.getItem(SAVE_KEY))document.getElementById('continueGame').classList.remove('hidden');
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e'&&!modalOpen)interact();if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+// Touch joystick
+const joy=document.getElementById('joystick'),stick=document.getElementById('stick');let joyActive=false,joyCenter={x:0,y:0};
+function joyStart(e){joyActive=true;const r=joy.getBoundingClientRect();joyCenter={x:r.left+r.width/2,y:r.top+r.height/2};joyMove(e)}
+function joyMove(e){if(!joyActive)return;const t=e.touches?e.touches[0]:e;let dx=t.clientX-joyCenter.x,dy=t.clientY-joyCenter.y;const len=Math.hypot(dx,dy),max=35;if(len>max){dx=dx/len*max;dy=dy/len*max}touchVec={x:dx/max,y:dy/max};stick.style.transform=`translate(${dx}px,${dy}px)`}
+function joyEnd(){joyActive=false;touchVec={x:0,y:0};stick.style.transform='translate(0,0)'}
+joy.addEventListener('touchstart',e=>{e.preventDefault();joyStart(e)},{passive:false});joy.addEventListener('touchmove',e=>{e.preventDefault();joyMove(e)},{passive:false});joy.addEventListener('touchend',joyEnd);joy.addEventListener('mousedown',joyStart);window.addEventListener('mousemove',e=>{if(joyActive)joyMove(e)});window.addEventListener('mouseup',joyEnd);
+function tick(ts){
+ const dt=Math.min((ts-last)/1000||0,.04);last=ts;
+ if(state.started&&!modalOpen){
+  let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touchVec.x;
+  let dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touchVec.y;
+  const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
+  state.player.x=Math.max(.5,Math.min(9.5,state.player.x+dx*2.5*dt));
+  state.player.y=Math.max(.5,Math.min(7.5,state.player.y+dy*2.5*dt));
+  updateNearest();
+ }
+ drawRoom();requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+// Click/tap a visible object to move close to it; second tap when near inspects.
+canvas.addEventListener('pointerdown',e=>{
+ if(!state.started||modalOpen)return;
+ const rect=canvas.getBoundingClientRect(),mx=e.clientX-rect.left,my=e.clientY-rect.top;
+ let best=null,bd=42;
+ for(const o of rooms[state.room].objects){const p=worldToScreen(o.x,o.y);const dd=Math.hypot(mx-p.x,my-(p.y-p.scale*.35));if(dd<bd){bd=dd;best=o}}
+ if(best){if(distance(state.player,best)<1.35)inspect(best.id);else{state.player.x=best.x+(state.player.x<best.x?-.65:.65);state.player.y=best.y+.55}}
+});
+window.addEventListener('beforeunload',save);
+})();
+</script>
+</body>
+</html>
