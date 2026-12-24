@@ -75,6 +75,7 @@ dialog #log{margin-top:12px}dialog #chat{margin-top:6px}#symbols button{font-siz
 #code{letter-spacing:.06em;font-size:clamp(16px,5vw,28px)}
 main:has(#chat:not([hidden])){width:min(100%,calc((100dvh - 235px)*1.777),1700px)}
 @media(max-height:560px){main:has(#chat:not([hidden])){width:min(100%,calc((100dvh - 130px)*1.777));min-width:min(100%,470px)}}
+.saves{display:grid;gap:6px;max-height:130px;overflow:auto;margin-bottom:12px}.saves button{color:#a9e6ca;background:#172c29;border:1px solid #597e70;font:600 13px system-ui;padding:12px 5px}
 </style>
 <main>
 <header><h1>MALİKÂNE</h1><div id="goal" aria-live="polite"></div><div class="tools"><button id="book">Defter</button><button id="help">İpucu</button><button id="menu" aria-label="Menü">☰</button></div></header>
@@ -102,7 +103,7 @@ const people=['Eliza','Edmund'],spots=[
  ['Saat',71.5,25,10,43,81,71,53],
  ['Sandık',93,53,14,20,90,81,67]];
 const fresh=()=>({journal:false,clock:false,portrait:false,box:false,ready:[false,false],won:false});
-let f=fresh(),active=0,keys=new Set(),timer,buffer='',seq='',room='',link=null,peer=null,connected=false,mode='lobby',generation=0,deadline=0,latest=0,holding=false,partnerHeld=false,pairedAt=0,waiting=0;
+let f=fresh(),active=0,keys=new Set(),timer,buffer='',seq='',room='',link=null,connected=false,mode='lobby',generation=0,deadline=0,latest=0,holding=false,partnerHeld=false,pairedAt=0,waiting=0;
 const players=[{x:39,y:77},{x:61,y:77}];
 const symbols=['☾','★','☀','♣'],names=['Ay','Yıldız','Güneş','Yonca'];
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -110,22 +111,107 @@ function puzzle(){const order=shuffle([0,1,2,3]);if(order.join('')==='0123')orde
 let seed=puzzle();
 function answer(){return [0,1,2,3].map(n=>seed.digits[seed.marks.indexOf(n)]).join('')}
 function send(m){if(connected&&link?.open)try{link.send(m)}catch{}}
-function sync(){if(active===0)send({type:'state',f,seed})}
-function fail(msg){
- generation++;clearTimeout(waiting);connected=false;link?.close();peer?.destroy();peer=link=null;
- keys.clear();holding=partnerHeld=false;pairedAt=0;mode='lobby';
- modal('Bağlantı','Oturum kesildi','<p>'+msg+'</p>',[['Girişe dön',lobby,true],...(room&&!f.won?[[active?'Tekrar bağlan':'Odayı yeniden aç',()=>start(active,room)]]:[])])
+function sync(){save();send({type:'state',f,seed})}
+const milestones=['journal','clock','portrait','box','won'];
+const prefix='blackwood.duo.v3.',validCode=c=>typeof c==='string'&&/^[AB][A-HJ-NP-Z2-9]{11}$/.test(c);
+let nextReconnect=0,wonRetries=0,savedGame=false,attempts=0,retrying=false,storageOK=true,lastWrite='',lastBeat=0,lastMove=0;
+function validSeed(s){
+ return s&&['order','digits','marks'].every(k=>Array.isArray(s[k])&&s[k].length===4&&new Set(s[k]).size===4&&s[k].every(v=>Number.isInteger(v)&&v>=0&&v<=(k==='digits'?9:3)))
 }
+function records(){
+ try{return Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>{
+ try{return JSON.parse(localStorage.getItem(k))}catch{return null}
+ }).filter(v=>v&&validCode(v.room)&&[0,1].includes(v.role)&&validSeed(v.seed)&&v.f&&Number.isFinite(v.time)).sort((a,b)=>b.time-a.time)}
+ catch{storageOK=false;return []}
+}
+// Each role owns its position and partial input. Solved stages only advance.
+function save(){
+ if(!savedGame||!room)return;
+ const p=players[active],id=prefix+room+'.'+active;
+ const record={room,role:active,seed,f,x:+p.x.toFixed(2),y:+p.y.toFixed(2),dir:p.dir,seq,buffer};
+ const encoded=JSON.stringify(record);if(encoded===lastWrite)return;
+ try{
+ localStorage.setItem(id,JSON.stringify({...record,time:Date.now()}));lastWrite=encoded;storageOK=true;
+ try{sessionStorage.setItem('blackwood.tab',id)}catch{}
+ }catch{if(storageOK)tell('Tarayıcı kaydı kapalı. Bu sekmeyi açık tut.');storageOK=false}
+}
+// Reconcile only snapshots belonging to the exact same puzzle.
+function mergeState(m){
+ if(!m?.f||!validSeed(m.seed))return false;
+ if(!savedGame&&active===1)seed=m.seed;
+ if(['order','digits','marks'].some(k=>seed[k].join()!==m.seed[k].join()))return false;
+ const old={...f};
+ for(const k of milestones)if(m.f[k]===true)f[k]=true;
+ if(f.clock)seq='';if(f.box)buffer='';
+ if(milestones.some(k=>old[k]!==f[k])){
+ update();save();
+ if(connected){
+ if(f.won&&!old.won)ending();
+ else if(f.box&&!old.box)reveal();
+ else if(f.clock&&!old.clock&&active===1)dialView();
+ else if(f.journal&&!old.journal)tell('Eliza günlüğü buldu. Saati incele.')
+ }}
+ return true
+}
+function resume(v){
+ if(!v)return;
+ seed=v.seed;f=fresh();for(const k of milestones)f[k]=v.f[k]===true;
+ const p=players[v.role];if(Number.isFinite(v.x)&&Number.isFinite(v.y))Object.assign(p,{x:Math.max(17,Math.min(83,v.x)),y:Math.max(51,Math.min(93,v.y)),dir:v.dir===-1?-1:1});
+ seq=/^[0-3]{0,4}$/.test(v.seq)?v.seq:'';buffer=/^[0-9]{0,4}$/.test(v.buffer)?v.buffer:'';
+ savedGame=true;start(v.role,v.room)
+}
+function addSaves(){
+ const rows=records().filter(v=>!v.f.won);let tab='';
+ try{tab=sessionStorage.getItem('blackwood.tab')}catch{}
+ rows.sort((x,y)=>Number(prefix+y.room+'.'+y.role===tab)-Number(prefix+x.room+'.'+x.role===tab));
+ if(!rows.length)return;
+ const box=document.createElement('div');box.className='saves';
+ for(const v of rows){
+ const b=document.createElement('button');b.textContent='Devam et · '+people[v.role]+' · '+v.room+' · '+(v.f.box?'Kapı':v.f.clock?'Sandık':'Saat');
+ b.onclick=()=>resume(v);box.append(b)
+ }
+ $('actions').before(box)
+}
+function stopTransport(){
+ generation++;clearTimeout(waiting);link?.close();link=null;connected=false;keys.clear();holding=partnerHeld=false;pairedAt=lastMove=0;
+ for(const p of players){p.walk=false;p.target=null}
+}
+function fail(msg){
+ if(!room||f.won||retrying)return;
+ save();stopTransport();retrying=true;mode='waiting';update();
+ const delay=Math.min(12000,900*2**Math.min(attempts++,4))+Math.random()*500;
+ modal('Bağlantı · '+room,'Yeniden bağlanılıyor…','<p>'+msg+'</p><p class="fine">'+(savedGame&&storageOK?'İlerlemeniz bu cihazda kayıtlı. ':'')+'Bağlantı otomatik olarak tekrar denenecek.</p>',[['Şimdi dene',retry,true],['Girişe dön',lobby]]);
+ waiting=setTimeout(retry,delay)
+}
+function retry(){if(room&&!f.won)start(active,room)}
+function pauseRoom(){
+ if(!connected||f.won)return;
+ save();connected=false;mode='waiting';keys.clear();holding=partnerHeld=false;pairedAt=0;
+ for(const p of players){p.walk=false;p.target=null}
+ update();waitingRoom();nextReconnect=Date.now()+30000
+}
+function waitingRoom(){
+ modal(people[active]+' · Oda hazır',people[1-active]+' bekleniyor','<div id="code">'+room+'</div><p>'+(savedGame?'Arkadaşın döndüğünde kaldığınız yerden devam edeceksiniz.':'Diğer oyuncu kendi cihazında bu kodla katılsın.')+'</p><p class="fine">Bağlantı otomatik olarak kontrol ediliyor. '+(storageOK?'':'Tarayıcı kaydı kapalı. Sekmeyi açık tut.')+'</p>',[['Kodu kopyala',async()=>{try{await navigator.clipboard.writeText(room);$('actions').firstChild.textContent='Kopyalandı'}catch{tell('Kodu seçip kopyala')}},true],['Girişe dön',lobby]])
+}
+window.addEventListener('offline',()=>{if(room&&!f.won)fail('İnternet bağlantısı kesildi.')});
+window.addEventListener('online',()=>{if(retrying)retry()});
+window.addEventListener('pagehide',()=>{save();stopTransport()});
+window.addEventListener('pageshow',e=>{if(e.persisted&&room&&!f.won)retry()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){save();keys.clear();holding=false}
+ else if(room&&!f.won&&(retrying||(connected&&Date.now()-latest>12000)))retry()
+});
 function lobby(){
- generation++;clearTimeout(waiting);connected=false;link?.close();peer?.destroy();link=peer=null;room='';$('log').textContent='';$('say').value='';mode='lobby';f=fresh();seed=puzzle();holding=partnerHeld=false;pairedAt=0;
+ save();stopTransport();retrying=savedGame=false;lastWrite=seq=buffer='';attempts=wonRetries=nextReconnect=0;room='';$('log').textContent='';$('say').value='';mode='lobby';f=fresh();seed=puzzle();holding=partnerHeld=false;pairedAt=0;
  players.forEach((p,i)=>Object.assign(p,{x:i?61:39,y:77,target:null,walk:false}));select(0);update();draw();
- modal('Blackwood • İngiltere, 1897','İki Mühür','<p>Lord Blackwood öldü. Malikânenin kapısı arkanızdan kilitlendi. İkinizin boynunda da aynı armanın bir yarısı var.</p><p class="fine">İki cihaz, iki oyuncu. Biriniz oda kursun, diğeriniz aynı oyun sayfasından kodla katılsın. İpuçlarını birbirinize anlatın ve birlikte kaçın. Bu test sürümünde oda verileri şifrelenerek ortak bir sunucudan iletilir.</p><div class="line"><input id="joincode" maxlength="12" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" spellcheck="false"><button id="join">Katıl</button></div><div id="msg" role="status"></div>',[['Oda kur · Eliza',()=>start(0,'A'+Array.from(crypto.getRandomValues(new Uint8Array(11)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')),true],['Tek cihazda dene',()=>{mode='demo';update();close()}]]);
- $('join').onclick=()=>{const c=$('joincode').value.toUpperCase().trim();if(!/^[A-Z2-9]{12}$/.test(c)){$('msg').textContent='12 karakterli oda kodunu gir.';return}start(1,c)};
+ modal('Blackwood • İngiltere, 1897','İki Mühür','<p>Lord Blackwood öldü. Malikânenin kapısı arkanızdan kilitlendi. İkinizin boynunda da aynı armanın bir yarısı var.</p><p class="fine">İki cihaz, iki oyuncu. Biriniz oda kursun, diğeriniz aynı oyun sayfasından kodla katılsın. İpuçlarını birbirinize anlatın ve birlikte kaçın. Kaldığınız yer bu tarayıcıya kaydedilir. Oda verileri şifrelenerek ortak bir test sunucusundan iletilir.</p><div class="line"><input id="joincode" maxlength="12" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" spellcheck="false"><button id="join">Katıl</button></div><div id="msg" role="status"></div>',[['Oda kur · Eliza',()=>start(0,'A'+Array.from(crypto.getRandomValues(new Uint8Array(11)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')),true],['Tek cihazda dene',()=>{mode='demo';update();close()}]]);
+ addSaves();
+ $('join').onclick=()=>{const c=$('joincode').value.toUpperCase().trim();if(!validCode(c)){$('msg').textContent='12 karakterli oda kodunu gir.';return}const prev=records().find(v=>v.room===c&&v.role===1&&!v.f.won);if(prev)resume(prev);else start(1,c)};
  $('joincode').onkeydown=e=>{if(e.key==='Enter')$('join').click()}
 }
 function library(){if(window.mqtt)return Promise.resolve();return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js';s.onload=resolve;s.onerror=reject;document.head.append(s)})}
 async function start(i,c){
- const gen=++generation;room=c;select(i);mode='waiting';update();
+ stopTransport();nextReconnect=0;retrying=false;const gen=generation;room=c;select(i);mode='waiting';update();
  modal('Malikâne · '+people[i],'Bağlanılıyor…','<p>Diğer oyuncuyla bağlantı hazırlanıyor.</p>',[['Vazgeç',lobby]]);
  waiting=setTimeout(()=>{if(gen===generation&&!connected)fail('Bağlantı kurulamadı. Oda kodunu ve internet bağlantınızı kontrol edin.')},26000);
  try{await library();if(gen!==generation)return;
@@ -133,7 +219,7 @@ async function start(i,c){
  const material=await crypto.subtle.importKey('raw',enc.encode(c),'PBKDF2',false,['deriveBits']);
  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('blackwood-room-v2'),iterations:180000,hash:'SHA-256'},material,384);
  const aes=await crypto.subtle.importKey('raw',bits.slice(0,32),'AES-GCM',false,['encrypt','decrypt']);
- const topic='malikane/v2/'+Array.from(new Uint8Array(bits,32),n=>n.toString(16).padStart(2,'0')).join('');
+ const topic='malikane/v3/'+Array.from(new Uint8Array(bits,32),n=>n.toString(16).padStart(2,'0')).join('');
  const sid=Array.from(random(12)).join('-');let remote='',hello,serial=0,lastSerial=-1,out=Promise.resolve(),incoming=Promise.resolve(),disposed=false;
  function transmit(m){
  const packet=enc.encode(JSON.stringify({m,sid,to:remote,num:serial++}));
@@ -141,47 +227,76 @@ async function start(i,c){
  const iv=random(12),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,packet);
  if(disposed||!client.connected)return;
  const body=new Uint8Array(ct.byteLength+12);body.set(iv);body.set(new Uint8Array(ct),12);
- client.publish(topic+'/'+i,btoa(String.fromCharCode(...body)),{qos:0,retain:false})
+ client.publish(topic+'/'+i,btoa(String.fromCharCode(...body)),{qos:['move','hello'].includes(m.type)?0:1,retain:false})
  }).catch(()=>{})
  }
  if(gen!==generation)return;
  const client=mqtt.connect((c[0]==='B'?'wss://broker.emqx.io:8084/mqtt':'wss://public.cloud.shiftr.io'),{...(c[0]==='B'?{}:{username:'public',password:'public'}),reconnectPeriod:0,connectTimeout:8000,keepalive:20,clean:true});
  const stop=()=>{if(disposed)return;disposed=true;clearInterval(hello);client.end(true)};
- peer={destroy:stop};link={open:true,send:transmit,close:stop};
- function disconnected(){if(disposed||gen!==generation||f.won)return;if(!i&&!connected&&mode==='waiting'&&c[0]==='A'){clearTimeout(waiting);stop();start(0,'B'+c.slice(1));return}fail('Oda bağlantısı kesildi. Aynı kodla yeniden buluşabilirsiniz.')}
+ link={open:true,send:transmit,close:stop};
+ let remoteSeen=0;
+ function greet(){if(!connected&&!disposed)transmit({type:'hello',...(savedGame?{seed,f}:{})})}
+ function disconnected(){
+ if(disposed||gen!==generation||f.won)return;
+ if(!i&&!savedGame&&!connected&&mode==='waiting'&&c[0]==='A'&&!announced){stop();start(0,'B'+c.slice(1));return}
+ fail('Oda servisine ulaşılamıyor.')
+ }
+ let announced=false;
  client.on('error',disconnected);client.on('close',disconnected);
- client.on('connect',()=>client.subscribe(topic+'/'+(1-i),err=>{
- if(err)return disconnected();if(disposed)return;
- if(i){transmit({type:'hello'});hello=setInterval(()=>{if(!connected)transmit({type:'hello'})},1500);return}
- clearTimeout(waiting);
- modal('Eliza Vale · Oda hazır','Edmund bekleniyor','<p>Diğer oyuncu kendi cihazında oyunu açıp bu kodu girsin.</p><div id="code">'+room+'</div><p class="fine">Bu sayfayı açık tut. Kodu yalnızca oyun arkadaşına gönder.</p>',[['Kodu kopyala',async()=>{try{await navigator.clipboard.writeText(room);$('actions').firstChild.textContent='Kopyalandı'}catch{$('actions').firstChild.textContent='Kodu seçip kopyala'}},true],['İptal',lobby]])}));
+ client.on('connect',()=>client.subscribe(topic+'/'+(1-i),{qos:1},(err,grants)=>{
+ if(err||grants?.[0]?.qos===128)return disconnected();if(disposed)return;
+ clearTimeout(waiting);announced=true;
+ if(!i&&!savedGame){savedGame=true;save()}
+ if(savedGame){waitingRoom();nextReconnect=Date.now()+90000}
+ else waiting=setTimeout(()=>{if(!connected&&!disposed)fail('Oda bulunamadı. Kodu kontrol et veya oda sahibinin dönmesini bekle.')},24000);
+ greet();hello=setInterval(()=>{if(!connected)greet()},2500)
+ }));
+ function accept(from,num,m){
+ if(m.seed&&!mergeState(m))return false;
+ remote=from;remoteSeen=latest=Date.now();lastSerial=num;
+ return true
+ }
  client.on('message',(_,body)=>{
  if(body.length>4096||body.length<29||disposed)return;
  incoming=incoming.then(async()=>{
- body=Uint8Array.from(atob(dec.decode(body)),ch=>ch.charCodeAt(0));const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:body.slice(0,12)},aes,body.slice(12));
+ body=Uint8Array.from(atob(dec.decode(body)),ch=>ch.charCodeAt(0));
+ const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:body.slice(0,12)},aes,body.slice(12));
  const {m,sid:from,to,num}=JSON.parse(dec.decode(clear));
- if(disposed||gen!==generation||!m||from===sid||(to&&to!==sid)||(remote&&remote!==from)||num<=lastSerial)return;
- if(!i&&m.type==='hello'){remote=from;lastSerial=num;connected=true;f.ready=[false,false];send({type:'welcome',seed,f});if(mode!=='online')begin();return}
- if(i&&m.type==='welcome'&&!connected){remote=from;lastSerial=num;clearInterval(hello);connected=true;apply(m);begin();return}
- if(!connected||remote!==from||to!==sid)return;lastSerial=num;latest=Date.now();
+ if(disposed||gen!==generation||!m||from===sid||(to&&to!==sid)||typeof from!=='string'||!Number.isSafeInteger(num))return;
+ if(remote===from&&num<=lastSerial)return;
+ if(m.type==='hello'){
+ // Allow a refreshed peer to replace a silent session, never a live one.
+ if(connected&&remote!==from&&Date.now()-remoteSeen<6500)return;
+ if(i){if(connected&&remote===from){transmit({type:'ready',seed,f});return}if(!connected||remote!==from){if(connected)pauseRoom();remote='';greet()}return}
+ if(remote!==from&&connected)pauseRoom();
+ if(!accept(from,num,m))return;
+ transmit({type:'welcome',seed,f});return
+ }
+ if(i&&m.type==='welcome'&&to===sid){
+ if(connected&&remote!==from&&Date.now()-remoteSeen<6500)return;
+ if(!validSeed(m.seed)||!accept(from,num,m))return;
+ transmit({type:'ready',seed,f});if(!connected)begin();return
+ }
+ if(remote!==from||to!==sid)return;
+ if(!i&&m.type==='ready'){
+ if(!accept(from,num,m))return;
+ if(!connected)begin();sync();return
+ }
+ if(!connected)return;lastSerial=num;remoteSeen=latest=Date.now();
  if(m.type==='move'&&Number.isFinite(m.x)&&Number.isFinite(m.y)){
- const p=players[1-active];p.x=Math.max(17,Math.min(83,m.x));p.y=Math.max(51,Math.min(93,m.y));p.dir=m.dir===-1?-1:1;p.walk=!!m.walk;partnerHeld=!!m.held&&near(1-active)===2;draw()}
- if(i&&m.type==='state')apply(m);
- if(!i&&m.type==='clock'&&!f.clock&&f.journal&&m.value===seed.order.join('')){f.clock=true;update();sync()}
- if(!i&&m.type==='box'&&f.clock&&f.portrait&&m.value===answer()&&!f.box){f.box=true;update();sync();reveal()}
+ const p=players[1-active];p.x=Math.max(17,Math.min(83,m.x));p.y=Math.max(51,Math.min(93,m.y));p.dir=m.dir===-1?-1:1;p.walk=!!m.walk;partnerHeld=!!m.held&&near(1-active)===2;lastMove=Date.now();draw()}
+ if(m.type==='state')mergeState(m);
  if(m.type==='chat'&&typeof m.text==='string')message(1-active,m.text.slice(0,110))
-
  }).catch(()=>{})
  });
- }catch{if(gen===generation)fail('Bağlantı servisi yüklenemedi. İnternet bağlantını kontrol et.')}
+ }catch{if(gen===generation)fail('Bağlantı servisi yüklenemedi.')}
 }
-function begin(){mode="online";
- clearTimeout(waiting);latest=Date.now();close();update();draw();tell(people[active]+' olarak oynuyorsun. '+people[1-active]+' bağlandı.')
-}
-function apply(m){
- if(!m.f||!m.seed||!['order','digits','marks'].every(k=>Array.isArray(m.seed[k])&&m.seed[k].length===4&&m.seed[k].every(v=>Number.isInteger(v)&&v>=0&&v<=(k==='digits'?9:3))))return;
- const old=f;seed=m.seed;f={...fresh()};for(const k of ['journal','clock','portrait','box','won'])f[k]=!!m.f[k];
- update();if(f.won&&!old.won)ending();else if(f.box&&!old.box)reveal();else if(f.clock&&!old.clock)dialView();else if(f.journal&&!old.journal)tell('Eliza günlüğü buldu. Saati incele.')
+function begin(){
+ const returning=savedGame&&milestones.some(k=>f[k]);
+ mode='online';connected=true;savedGame=true;retrying=false;attempts=0;lastBeat=sentAt=lastMove=0;previous='';
+ clearTimeout(waiting);latest=Date.now();close();update();draw();save();
+ if(f.won)return ending();
+ tell(returning?'Bağlantı kuruldu. Kaldığınız yerden devam edin.':people[active]+' olarak oynuyorsun. '+people[1-active]+' bağlandı.')
 }
 function message(i,s){const row=document.createElement('div');row.textContent=people[i]+' · '+s;$('log').append(row);if($('log').childElementCount>8)$('log').firstChild.remove();$('log').scrollTop=$('log').scrollHeight}
 $('chat').onsubmit=e=>{e.preventDefault();const v=$('say').value.trim();if(v&&connected){send({type:'chat',text:v});message(active,v);$('say').value=''}$('say').blur()};
@@ -218,7 +333,7 @@ function inspect(i,j){
  if(j===3){
  if(i!==1)return tell('Saatin gizli mandalını Edmund açabilir.');
  if(f.clock)return dialView();
- seq='';return mechanism()}
+ return mechanism()}
  if(j===1){
  if(!f.clock)return tell('Çerçeve sıkışmış. Saatin sarkacına bağlı bir tel var.');
  if(i!==0)return tell('Eliza’nın madalyonu çerçevedeki oyuğa uyuyor.');
@@ -226,7 +341,7 @@ function inspect(i,j){
  if(j===4){
  if(f.box)return reveal();
  if(!f.clock||!f.portrait)return tell('Önce saati çalıştırın ve portreyi inceleyin.');
- buffer='';return lock()}
+ return lock()}
  if(!f.box)return tell('İki kapı kolu da kilitli. Anahtarlar sandıkta.');
  players[i].x=i?54:46;players[i].y=53;players[i].target=null;
  if(connected){holding=true;deadline=Date.now()+5500;return tell('Kolu 5 saniye tutuyorsun. Arkadaşın da şimdi tutsun!')}
@@ -234,34 +349,42 @@ function inspect(i,j){
 }
 function mechanism(){
  modal('Edmund Reed · Sarkaç','Saati uyandır','<p>“Beni büyüten saatçi bu gizli mandalı öğretmişti.”</p><p class="fine">Eliza’nın söylediği dört sembole sırayla bas. Doğru sıra sarkacı açacak.</p><div id="code">_ _ _ _</div><div class="line" id="symbols"></div><div id="msg" role="status"></div>',[['Geri',close],['Temizle',()=>{seq='';mechanism()}]]);
+ save();$('code').textContent=[...seq].map(x=>symbols[x]).join(' ')+' _'.repeat(4-seq.length);
  symbols.forEach((sym,k)=>{const b=document.createElement('button');b.innerHTML='<big>'+sym+'</big><br>'+names[k];b.onclick=()=>{
  if(!f.journal){$('msg').textContent='Eliza önce günlüğü açmalı.';return}
- if(seq.length>=4)seq='';seq+=k;$('code').textContent=[...seq].map(x=>symbols[x]).join(' ')+' _'.repeat(4-seq.length);$('msg').textContent='';
+ if(seq.length>=4)seq='';seq+=k;save();$('code').textContent=[...seq].map(x=>symbols[x]).join(' ')+' _'.repeat(4-seq.length);$('msg').textContent='';
  if(seq.length===4){if(seq!==seed.order.join('')){$('msg').textContent='Sarkaç kıpırdamadı. Sırayı tekrar dene.';return}
- if(connected){send({type:'clock',value:seq});$('msg').textContent='Sarkaç açılıyor…'}else{f.clock=true;update();dialView()}}
+ seq='';f.clock=true;update();sync();dialView()}
  };$('symbols').append(b)})
 }
 function dialView(){modal('Edmund · Saat','Sarkacın içi','<p>“14 Ekim 1879… Bu benim doğum tarihim. Burada neden adım yazıyor?”</p>'+dial()+'<p class="fine">Eliza portredeki sırayı bulsun. Ona işaretlerin değerlerini söyle.</p>')}
-function unlock(){if(buffer===answer()){if(connected&&active===1){send({type:'box',value:buffer});return}f.box=true;update();sync();reveal()}else{const full=buffer.length===4;if(full){buffer='';digit('')}$('msg').textContent=full?'Kilit açılmadı. Portredeki sırayı kontrol edin.':'Dört haneyi de doldurun.'}}
+function unlock(){if(buffer===answer()){buffer='';f.box=true;update();sync();reveal()}else{const full=buffer.length===4;if(full){buffer='';digit('')}$('msg').textContent=full?'Kilit açılmadı. Portredeki sırayı kontrol edin.':'Dört haneyi de doldurun.'}}
 function notes(back=false){
  const body=(active===0?(f.journal?diary():'')+(f.portrait?frame:''):(f.clock?dial():''))+(f.box?confession:'');
  modal(people[active]+' · Kişisel defter','Buldukların',body||'<p>Henüz bir ipucu kaydetmedin. '+(active?'Saati incele.':'Günlüğü oku.')+'</p>',[[back?'Şifreye dön':'Odaya dön',back?lock:close,true]])}
 function hint(){const list=stage()===1?['Eliza soldaki günlüğü okusun. Edmund sağdaki saate baksın.','Eliza sembol isimlerini soldan sağa söylesin. Edmund saatte aynı sırayla düğmelere bassın.']:stage()===2?['Eliza portredeki sırayı, Edmund sarkaçtaki sayıları paylaşsın.','Saatteki sırayı unutun. Portredeki her simgeyi sarkaçtaki rakamıyla değiştirin.','İlk iki rakam '+answer().slice(0,2)+'. Son iki işareti aynı yöntemle bulun.']:['Kapıya aynı anda tıklayın ya da kapının önünde birlikte E tuşuna basın. Kolları bırakmadan bir saniye bekleyin.'];let k=0;function next(){modal('Yardım · '+(k+1)+' / '+list.length,'İpucu','<p>'+list[k]+'</p>',[['Kapat',close],...(k+1<list.length?[['Bir ipucu daha',()=>{k++;next()},true]]:[])])}next()}
 function reset(){lobby()}
-$('book').onclick=()=>notes();$('help').onclick=hint;$('menu').onclick=()=>modal('Malikâne · '+(connected?room:'Tek cihaz'),'Oyun menüsü','<p>Karakterini yön tuşları veya WASD ile hareket ettir. Eşyaya yaklaşıp E tuşuna bas ya da doğrudan eşyaya tıkla.</p><p class="fine">Bağlantı açıkken mesajlaşabilirsiniz. Oda kapatıldığında ilerleme silinir.</p>',[['Devam',close,true],['Odadan çık',()=>modal('Oturum','Oda kapatılsın mı?','<p>İlerleme sıfırlanacak.</p>',[['Vazgeç',close],['Çık',reset,true]])]]);
+$('book').onclick=()=>notes();$('help').onclick=hint;$('menu').onclick=()=>modal('Malikâne · '+(connected?room:'Tek cihaz'),'Oyun menüsü','<p>Karakterini yön tuşları veya WASD ile hareket ettir. Eşyaya yaklaşıp E tuşuna bas ya da doğrudan eşyaya tıkla.</p><p class="fine">Bağlantı açıkken mesajlaşabilirsiniz. Çevrimiçi ilerlemeniz bu tarayıcıya otomatik kaydedilir. Aynı cihazda Devam et ile geri dönebilirsiniz.</p>',[['Devam',close,true],['Odadan çık',()=>modal('Oturum','Odadan çıkılsın mı?','<p>Çevrimiçi oyuna bu cihazdan tekrar katılabilirsin.</p>',[['Vazgeç',close],['Çık',reset,true]])]]);
 function release(i){if(f.won)return;holding=false;f.ready[i]=false}
 let sentAt=0,previous="";function network(){
- if(!connected||f.won)return;
- const now=Date.now(),p=players[active];if(now-latest>18000)return fail('Diğer oyuncudan yanıt alınamadı.');
+ if(!connected){
+ if(room&&savedGame&&!retrying&&mode==='waiting'&&nextReconnect&&Date.now()>nextReconnect)retry();
+ return
+ }
+ const now=Date.now(),p=players[active];
+ if(f.won){if(wonRetries>0&&now-lastBeat>1200){lastBeat=now;wonRetries--;sync()}return}
+ if(now-latest>24000){pauseRoom();return}
+ if(now-lastBeat>4500){lastBeat=now;sync()}
+ if(now-lastMove>1200)partnerHeld=false;
  if(now>deadline)holding=false;
  const signature=[p.x,p.y,p.dir,p.walk,holding].join(',');
- if(signature!==previous||holding||now-sentAt>1200){send({type:'move',x:p.x,y:p.y,dir:p.dir,walk:p.walk,held:holding});sentAt=now;previous=signature}
- const pair=holding&&partnerHeld&&now-latest<950;
+ if(signature!==previous||holding||now-sentAt>2500){send({type:'move',x:p.x,y:p.y,dir:p.dir,walk:p.walk,held:holding});sentAt=now;previous=signature;save()}
+ const pair=holding&&partnerHeld&&now-lastMove<1200;
  if(!holding&&!partnerHeld)status="";if(!pair)pairedAt=0;else if(!pairedAt)pairedAt=now;
- if(f.box&&active===0&&pair&&now-pairedAt>=1000){f.won=true;sync();update();ending()}
+ if(f.box&&active===0&&pair&&now-pairedAt>=1000){f.won=true;wonRetries=3;sync();update();ending()}
  if(f.box&&!f.won&&(holding||partnerHeld))$('status').textContent=pair?'Kilitler dönüyor…':holding?'Kol tutuluyor · '+Math.ceil((deadline-now)/1000)+' sn':'Şimdi kapı kolunu tut!';
 }
-setInterval(network,190);
+setInterval(network,220);
 const confession='<div class="note">“Eliza ve Edmund, sizler kız kardeşim Margaret Vale’in ikizlerisiniz. Malikâne size kalmıştı. Sizi ayrı ailelere verdim, miras kaydını yaktım. Asıl tapu bu kutuda.”<br><br>Arthur Blackwood</div>';
 function reveal(){modal('Sandık · İki anahtar ve bir tapu','Arthur’un itirafı',confession+'<p>İki anahtar, iki kapı kolu. Her biriniz kendi tarafını açmalı.</p>',[['Kapıya gitmek için odaya dön',close,true]])}
 function ending(){holding=false;partnerHeld=false;modal('Blackwood Malikânesi · 1897','Birlikte kaçtınız','<p>İki kilit aynı anda açıldı. Yağmurun altında, ilk kez kardeş olduğunuzu bilerek yan yana yürüyorsunuz. Tapu artık sizde.</p>'+confession,[['Salona bak',close],['Yeniden oyna',reset,true]])}
@@ -269,7 +392,7 @@ function lock(){
  modal('Pirinç sandık · Dört hane','Şifreyi girin','<div id="code"></div><div id="pad"></div><div id="msg" class="fine" role="status"></div>',[['Geri',close],['İpuçları',()=>notes(true)],['Sil',()=>digit('del')],['Aç',unlock,true]]);
  for(const n of '1234567890'){const b=document.createElement('button');b.textContent=n;b.onclick=()=>digit(n);$('pad').append(b)}digit('')
 }
-function digit(n){if(n==='del')buffer=buffer.slice(0,-1);else if(buffer.length<4)buffer+=n;$('code').textContent=buffer.padEnd(4,'_');$('msg').textContent=''}
+function digit(n){if(n==='del')buffer=buffer.slice(0,-1);else if(buffer.length<4)buffer+=n;save();$('code').textContent=buffer.padEnd(4,'_');$('msg').textContent=''}
 function go(i,x,y,j=-1){
  if(f.won)return ending();
  select(i);release(i);players[i].target={x,y,j}
