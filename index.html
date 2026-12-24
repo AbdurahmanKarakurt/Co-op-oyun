@@ -119,7 +119,7 @@ function fail(msg){
 function lobby(){
  generation++;clearTimeout(waiting);connected=false;link?.close();peer?.destroy();link=peer=null;room='';$('log').textContent='';$('say').value='';mode='lobby';f=fresh();seed=puzzle();holding=partnerHeld=false;pairedAt=0;
  players.forEach((p,i)=>Object.assign(p,{x:i?61:39,y:77,target:null,walk:false}));select(0);update();draw();
- modal('Blackwood • İngiltere, 1897','İki Mühür','<p>Lord Blackwood öldü. Malikânenin kapısı arkanızdan kilitlendi. İkinizin boynunda da aynı armanın bir yarısı var.</p><p class="fine">İki cihaz, iki oyuncu. Biriniz oda kursun, diğeriniz aynı oyun sayfasından kodla katılsın. İpuçlarını birbirinize anlatın ve birlikte kaçın. Bu test sürümünde oda verileri şifrelenerek ortak bir sunucudan iletilir.</p><div class="line"><input id="joincode" maxlength="12" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" spellcheck="false"><button id="join">Katıl</button></div><div id="msg" role="status"></div>',[['Oda kur · Eliza',()=>start(0,Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')),true],['Tek cihazda dene',()=>{mode='demo';update();close()}]]);
+ modal('Blackwood • İngiltere, 1897','İki Mühür','<p>Lord Blackwood öldü. Malikânenin kapısı arkanızdan kilitlendi. İkinizin boynunda da aynı armanın bir yarısı var.</p><p class="fine">İki cihaz, iki oyuncu. Biriniz oda kursun, diğeriniz aynı oyun sayfasından kodla katılsın. İpuçlarını birbirinize anlatın ve birlikte kaçın. Bu test sürümünde oda verileri şifrelenerek ortak bir sunucudan iletilir.</p><div class="line"><input id="joincode" maxlength="12" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" spellcheck="false"><button id="join">Katıl</button></div><div id="msg" role="status"></div>',[['Oda kur · Eliza',()=>start(0,'A'+Array.from(crypto.getRandomValues(new Uint8Array(11)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')),true],['Tek cihazda dene',()=>{mode='demo';update();close()}]]);
  $('join').onclick=()=>{const c=$('joincode').value.toUpperCase().trim();if(!/^[A-Z2-9]{12}$/.test(c)){$('msg').textContent='12 karakterli oda kodunu gir.';return}start(1,c)};
  $('joincode').onkeydown=e=>{if(e.key==='Enter')$('join').click()}
 }
@@ -141,14 +141,14 @@ async function start(i,c){
  const iv=random(12),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,packet);
  if(disposed||!client.connected)return;
  const body=new Uint8Array(ct.byteLength+12);body.set(iv);body.set(new Uint8Array(ct),12);
- client.publish(topic+'/'+i,body,{qos:0,retain:false})
+ client.publish(topic+'/'+i,btoa(String.fromCharCode(...body)),{qos:0,retain:false})
  }).catch(()=>{})
  }
  if(gen!==generation)return;
- const client=mqtt.connect('wss://mqtt.eclipseprojects.io/mqtt',{reconnectPeriod:0,connectTimeout:12000,keepalive:20,clean:true});
+ const client=mqtt.connect((c[0]==='B'?'wss://broker.emqx.io:8084/mqtt':'wss://public.cloud.shiftr.io'),{...(c[0]==='B'?{}:{username:'public',password:'public'}),reconnectPeriod:0,connectTimeout:8000,keepalive:20,clean:true});
  const stop=()=>{if(disposed)return;disposed=true;clearInterval(hello);client.end(true)};
  peer={destroy:stop};link={open:true,send:transmit,close:stop};
- function disconnected(){if(!disposed&&gen===generation&&!f.won)fail('Oda bağlantısı kesildi. Aynı kodla yeniden buluşabilirsiniz.')}
+ function disconnected(){if(disposed||gen!==generation||f.won)return;if(!i&&!connected&&mode==='waiting'&&c[0]==='A'){clearTimeout(waiting);stop();start(0,'B'+c.slice(1));return}fail('Oda bağlantısı kesildi. Aynı kodla yeniden buluşabilirsiniz.')}
  client.on('error',disconnected);client.on('close',disconnected);
  client.on('connect',()=>client.subscribe(topic+'/'+(1-i),err=>{
  if(err)return disconnected();if(disposed)return;
@@ -158,7 +158,7 @@ async function start(i,c){
  client.on('message',(_,body)=>{
  if(body.length>4096||body.length<29||disposed)return;
  incoming=incoming.then(async()=>{
- const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:body.slice(0,12)},aes,body.slice(12));
+ body=Uint8Array.from(atob(dec.decode(body)),ch=>ch.charCodeAt(0));const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:body.slice(0,12)},aes,body.slice(12));
  const {m,sid:from,to,num}=JSON.parse(dec.decode(clear));
  if(disposed||gen!==generation||!m||from===sid||(to&&to!==sid)||(remote&&remote!==from)||num<=lastSerial)return;
  if(!i&&m.type==='hello'){remote=from;lastSerial=num;connected=true;f.ready=[false,false];send({type:'welcome',seed,f});if(mode!=='online')begin();return}
@@ -256,12 +256,12 @@ let sentAt=0,previous="";function network(){
  if(now>deadline)holding=false;
  const signature=[p.x,p.y,p.dir,p.walk,holding].join(',');
  if(signature!==previous||holding||now-sentAt>1200){send({type:'move',x:p.x,y:p.y,dir:p.dir,walk:p.walk,held:holding});sentAt=now;previous=signature}
- const pair=holding&&partnerHeld&&now-latest<650;
+ const pair=holding&&partnerHeld&&now-latest<950;
  if(!holding&&!partnerHeld)status="";if(!pair)pairedAt=0;else if(!pairedAt)pairedAt=now;
  if(f.box&&active===0&&pair&&now-pairedAt>=1000){f.won=true;sync();update();ending()}
  if(f.box&&!f.won&&(holding||partnerHeld))$('status').textContent=pair?'Kilitler dönüyor…':holding?'Kol tutuluyor · '+Math.ceil((deadline-now)/1000)+' sn':'Şimdi kapı kolunu tut!';
 }
-setInterval(network,140);
+setInterval(network,190);
 const confession='<div class="note">“Eliza ve Edmund, sizler kız kardeşim Margaret Vale’in ikizlerisiniz. Malikâne size kalmıştı. Sizi ayrı ailelere verdim, miras kaydını yaktım. Asıl tapu bu kutuda.”<br><br>Arthur Blackwood</div>';
 function reveal(){modal('Sandık · İki anahtar ve bir tapu','Arthur’un itirafı',confession+'<p>İki anahtar, iki kapı kolu. Her biriniz kendi tarafını açmalı.</p>',[['Kapıya gitmek için odaya dön',close,true]])}
 function ending(){holding=false;partnerHeld=false;modal('Blackwood Malikânesi · 1897','Birlikte kaçtınız','<p>İki kilit aynı anda açıldı. Yağmurun altında, ilk kez kardeş olduğunuzu bilerek yan yana yürüyorsunuz. Tapu artık sizde.</p>'+confession,[['Salona bak',close],['Yeniden oyna',reset,true]])}
