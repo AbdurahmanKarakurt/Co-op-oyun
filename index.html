@@ -236,7 +236,8 @@ function investigate(i,j){
  modal('Çalışma odası','Fırtınalı kıyı','<p>Tablonun altındaki dişliler satranç masasının ayaklarına kadar uzanıyor.</p>',[['Geri',close],['Çerçeveyi çevir',()=>modal('Çerçevenin arkası','Oyuncunun notu','<div class="note">Beyaz taşlar aşağıda. Harfler soldan sağa, sayılar aşağıdan yukarı. Her taş yerini bulduğunda tablo açılır.</div>')]])
 }
 function documentView(i){
- modal('Arşiv · '+people[i],i?'Arthur’un imzası':'Gerçek adlarımız','<div class="note">'+(i?'“Kız kardeşim Margaret öldüğünde ikizlerin mirasını kendi üzerime geçirdim. İki sahte kimlik düzenledim. Kimse malikâneyi onlardan aldığımı bilmeyecek.”<br><br>Arthur Blackwood':'14 Ekim 1879<br><br>Eliza ve Edmund Blackwood. Margaret’in ikizleri ve malikânenin yasal mirasçıları.<br><br>Sayfa kenarındaki mühür iki madalyona tam oturuyor.')+'</div><p class="small">Belge ve kapı anahtarı çantanda.</p>')
+ const fragment=artifact('Ses bandı parçası · '+(i?'02':'01')+'/02','tape-art',i?'Kayıtta Arthur’un itirafının devamı var.':'Bantta bir konuşmanın ilk bölümü kayıtlı.');
+ modal('Arşiv · '+people[i],i?'Arthur’un imzası':'Gerçek adlarımız',fragment+'<div class="note">'+(i?'“Kız kardeşim Margaret öldüğünde ikizlerin mirasını kendi üzerime geçirdim. İki sahte kimlik düzenledim. Kimse malikâneyi onlardan aldığımı bilmeyecek.”<br><br>Arthur Blackwood':'14 Ekim 1879<br><br>Eliza ve Edmund Blackwood. Margaret’in ikizleri ve malikânenin yasal mirasçıları.<br><br>Sayfa kenarındaki mühür iki madalyona tam oturuyor.')+'</div><p class="small">Belge, ses bandı parçası ve kapı anahtarı çantanda.</p>')
 }
 function pass(i){
  modal('Gizli geçit',f['through'+i]?'Merdiven başı':'Duvarda bir açıklık','<p>Diğer oyuncu da kendi geçidine girince merdivenler birleşecek. Beklerken odayı inceleyip ipucu verebilirsin.</p>',[['Geri',close],['Geçide gir',()=>{f['through'+i]=true;close();checkPass()},true]])
@@ -352,7 +353,7 @@ function answer(){return [0,1,2,3].map(n=>seed.digits[seed.marks.indexOf(n)]).jo
 function send(m){if(connected&&link?.open)try{link.send(m)}catch{}}
 function sync(){save();send({type:'state',f,seed})}
 const milestones=[...chapterFlags,'journal','clock','portrait','box','won'];
-const prefix='blackwood.duo.v3.',validCode=c=>typeof c==='string'&&/^[AB][A-HJ-NP-Z2-9]{5}$/.test(c);
+const prefix='blackwood.duo.v3.',validCode=c=>typeof c==='string'&&/^[AB](?:[A-HJ-NP-Z2-9]{5}|[A-HJ-NP-Z2-9]{11})$/.test(c);
 let nextReconnect=0,wonRetries=0,savedGame=false,attempts=0,retrying=false,storageOK=true,lastWrite='',lastBeat=0,lastMove=0;
 function validSeed(s){
  return s&&['order','digits','marks'].every(k=>Array.isArray(s[k])&&s[k].length===4&&new Set(s[k]).size===4&&s[k].every(v=>Number.isInteger(v)&&v>=0&&v<=(k==='digits'?9:3)))
