@@ -615,6 +615,37 @@ function notes(back=false){
  modal(people[active]+' · Kişisel defter','Buldukların',body||'<p>Henüz bir ipucu kaydetmedin. '+(active?'Saati incele.':'Günlüğü oku.')+'</p>',[[back?'Şifreye dön':'Odaya dön',back?lock:close,true]])}
 function hint(){const list=stage()===1?['Eliza soldaki günlüğü okusun. Edmund sağdaki saate baksın.','Eliza sembol isimlerini soldan sağa söylesin. Edmund saatte aynı sırayla düğmelere bassın.']:stage()===2?['Eliza portredeki sırayı, Edmund sarkaçtaki sayıları paylaşsın.','Saatteki sırayı unutun. Portredeki her simgeyi sarkaçtaki rakamıyla değiştirin.','İlk iki rakam '+answer().slice(0,2)+'. Son iki işareti aynı yöntemle bulun.']:['Kapıya aynı anda tıklayın ya da kapının önünde birlikte E tuşuna basın. Kolları bırakmadan bir saniye bekleyin.'];let k=0;function next(){modal('Yardım · '+(k+1)+' / '+list.length,'İpucu','<p>'+list[k]+'</p>',[['Kapat',close],...(k+1<list.length?[['Bir ipucu daha',()=>{k++;next()},true]]:[])])}next()}
 function reset(){lobby()}
+const devEnabled=new URLSearchParams(location.search).get('dev')==='1';
+function devLoad(where){
+ stopTransport();room='';savedGame=false;retrying=false;lastWrite='';mode='demo';bags=[blank(),blank()];f=fresh();seed=puzzle();seq=buffer='';selected=0;holding=partnerHeld=false;pairedAt=0;
+ active=where==='study'?1:0;
+ if(where==='library'||where==='study'){f.split=true;f.atlas=true;f.letter=true;f.diagram=true}
+ if(where==='archive'||where==='final'){f.split=true;f.archive=true}
+ if(where==='final'){f.ledger=true;f.evidence=true}
+ players.forEach((p,i)=>Object.assign(p,{x:i?61:39,y:where==='archive'||where==='final'?80:77,walk:false,target:null}));
+ sceneKey='';select(active);update();draw();close();
+}
+function devResetPuzzle(){
+ if(chapter()===1){f.journal=f.clock=f.portrait=f.box=false;f.ready=[false,false];seq=buffer=''}
+ else if(f.archive){f.ledger=f.evidence=f.won=false;f.ready=[false,false]}
+ else if(active===0){f.shelf=false;bags[0].order=[];bags[0].mistakes=0}
+ else{f.board=false;bags[1].tiles=[];selected=0}
+ sceneKey='';update();draw();close();tell('Seçili bulmaca sıfırlandı.')
+}
+function developerPanel(){
+ if(!devEnabled)return;
+ const state=f.archive?'III · Arşiv':f.split?(active?'II · Çalışma odası':'II · Kütüphane'):'I · Giriş salonu';
+ modal('Geliştirici araçları · Yalnızca ?dev=1','Hızlı test paneli',
+ '<p>Aktif sahne: <b>'+state+'</b>. Test modu çevrimiçi odaya bağlanmaz ve normal oyun kaydına yazmaz.</p><p class="fine">Bölüm seçmek mevcut test durumunu değiştirir. Gerçek oyuncu akışını kontrol etmek için ayrıca normal bağlantıyla deneme yap.</p>',
+ [['I · Başlangıç',()=>devLoad('start'),true],
+ ['II · Kütüphane',()=>devLoad('library'),true],
+ ['II · Çalışma odası',()=>devLoad('study'),true],
+ ['III · Arşiv',()=>devLoad('archive'),true],
+ ['Final kapısı hazır',()=>devLoad('final'),true],
+ ['Bulmacayı sıfırla',devResetPuzzle],
+ ['Son kaydı aç',()=>{f.won=true;update();draw();ending()},true],
+ ['Kapat',close]]);
+}
 $('bag').onclick=inventory;$('book').onclick=notebook;$('help').onclick=()=>chapter()===2?hints():f.archive?modal('Arşiv','İki mühür','<p>Eliza soldaki sicili, Edmund sağdaki masayı incelesin. İki anahtarla kapıyı birlikte açın.</p>'):hint();$('menu').onclick=()=>modal('Malikâne · '+(connected?room:'Tek cihaz'),'Oyun menüsü','<p>Karakterini yön tuşları veya WASD ile hareket ettir. Eşyaya yaklaşıp E tuşuna bas ya da doğrudan eşyaya tıkla.</p><p class="fine">Bağlantı açıkken mesajlaşabilirsiniz. Çevrimiçi ilerlemeniz bu tarayıcıya otomatik kaydedilir. Aynı cihazda Devam et ile geri dönebilirsiniz.</p>',[['Devam',close,true],['Odadan çık',()=>modal('Oturum','Odadan çıkılsın mı?','<p>Çevrimiçi oyuna bu cihazdan tekrar katılabilirsin.</p>',[['Vazgeç',close],['Çık',reset,true]])]]);
 function release(i){if(f.won)return;holding=false;f.ready[i]=false}
 let sentAt=0,previous="";function network(){
@@ -697,6 +728,10 @@ function tick(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  if(panel.open)players.forEach((p,i)=>pose($('p'+i),p,i));
  if(!panel.open&&!f.won){if(connected)move(active,dt);else if(mode==="demo"){move(0,dt);if(!panel.open)move(1,dt)}draw()}
  requestAnimationFrame(tick)}
+if(new URLSearchParams(location.search).get('dev')==='1'){
+ const devButton=document.createElement('button');devButton.id='devtools';devButton.textContent='Test paneli';devButton.onclick=developerPanel;
+ document.querySelector('.tools').append(devButton);
+}
 lobby();
 requestAnimationFrame(tick);
 })();
