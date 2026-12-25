@@ -51,6 +51,27 @@ dialog::backdrop{background:#090b10a6;backdrop-filter:blur(3px)}
 h2{font-size:clamp(24px,3vw,33px);font-weight:normal;margin:10px 0 16px}
 p{line-height:1.5;margin:12px 0}
 .note{background:#ebd7ad;color:#332119;padding:15px 18px;border-radius:3px;line-height:1.5;margin:16px 0;box-shadow:inset 0 0 28px #814a2230}
+.artifact{margin:16px 0;background:linear-gradient(145deg,#17191a,#29221b);border:1px solid #98764b;border-radius:7px;padding:12px;box-shadow:inset 0 0 30px #0008}
+.artifact-art{height:190px;position:relative;display:grid;place-items:center;overflow:hidden;border:1px solid #80613c;background:radial-gradient(ellipse,#6a4b30,#211812 72%);border-radius:4px}
+.artifact-caption{font:13px/1.5 system-ui;color:#e8d5b8;text-align:center;margin:10px 4px 2px}
+.artifact-label{font:600 10px system-ui;letter-spacing:.18em;text-transform:uppercase;color:#d6ad70;text-align:center;margin:2px 0 9px}
+.paper-art{width:68%;height:82%;background:repeating-linear-gradient(to bottom,#e9d5ac 0 2px,#bfa47c 3px 4px);transform:rotate(-2deg);box-shadow:5px 8px 15px #0009;position:relative;padding:18px;color:#39281b}
+.paper-art:before{content:'BLACKWOOD · 14 OCTOBER';font:9px Georgia;letter-spacing:.12em;display:block;border-bottom:1px solid #92764e;padding-bottom:8px}
+.paper-lines{height:65%;margin-top:12px;background:repeating-linear-gradient(to bottom,transparent 0 13px,#826b4e99 14px 15px)}
+.seal{position:absolute;right:10%;bottom:9%;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c16b50,#67251f 65%);box-shadow:0 2px 5px #0008}
+.clock-art{display:flex;align-items:center;justify-content:center;gap:9px;flex-wrap:wrap;padding:15px}
+.gear{width:66px;height:66px;border:8px dotted #d1a66b;border-radius:50%;display:grid;place-items:center;color:#f4d6a1;font-size:27px;box-shadow:0 0 0 4px #6e4d2e}
+.mark-card{width:54px;height:65px;border:1px solid #d2ad76;background:linear-gradient(#473321,#17120e);display:grid;place-items:center;color:#f7d9a3;font-size:27px;box-shadow:inset 0 0 12px #000}
+.mark-card b{font:12px monospace;color:#f5d6a0}
+.portrait-art{width:76%;height:88%;border:12px ridge #a47b43;box-shadow:0 0 0 4px #382515,0 8px 18px #0009;background:linear-gradient(145deg,#40352d,#151617);display:flex;align-items:center;justify-content:center;gap:7px}
+.portrait-silhouette{width:48px;height:82px;border-radius:45% 45% 8% 8%;background:linear-gradient(#d6b184 0 24%,#202c32 25%);box-shadow:0 0 0 2px #c49a61}
+.portrait-symbols{position:absolute;bottom:9px;left:0;right:0;text-align:center;color:#f6d99e;letter-spacing:.5em;font-size:20px;text-shadow:0 2px 4px #000}
+.tape-art{display:flex;align-items:center;gap:12px;padding:18px}
+.tape{width:150px;height:94px;border:5px solid #b38a50;border-radius:9px;background:linear-gradient(145deg,#292c2b,#111);position:relative;display:flex;align-items:center;justify-content:space-evenly;box-shadow:0 5px 12px #000}
+.tape:before{content:'BLACKWOOD · SIDE A';position:absolute;top:7px;color:#e7d1a6;font:8px system-ui;letter-spacing:.12em}
+.reel{width:32px;height:32px;border:5px dotted #c6a16b;border-radius:50%;margin-top:18px}
+.wave{flex:1;height:48px;background:repeating-linear-gradient(90deg,#c49b60 0 2px,transparent 2px 7px);clip-path:polygon(0 45%,5% 25%,10% 70%,15% 10%,20% 80%,25% 30%,30% 60%,35% 5%,40% 90%,45% 30%,50% 65%,55% 15%,60% 75%,65% 35%,70% 60%,75% 10%,80% 80%,85% 25%,90% 65%,95% 30%,100% 50%)}
+
 .line{flex-wrap:wrap;justify-content:center;margin-top:15px}
 .primary{background:#e9c186;color:#201810;border-color:#f6d9a9;font-weight:bold}
 .primary:hover,.primary:focus-visible{color:#24190d;background:#ffdfaa}
@@ -331,7 +352,7 @@ function answer(){return [0,1,2,3].map(n=>seed.digits[seed.marks.indexOf(n)]).jo
 function send(m){if(connected&&link?.open)try{link.send(m)}catch{}}
 function sync(){save();send({type:'state',f,seed})}
 const milestones=[...chapterFlags,'journal','clock','portrait','box','won'];
-const prefix='blackwood.duo.v3.',validCode=c=>typeof c==='string'&&/^[AB][A-HJ-NP-Z2-9]{11}$/.test(c);
+const prefix='blackwood.duo.v3.',validCode=c=>typeof c==='string'&&/^[AB][A-HJ-NP-Z2-9]{5}$/.test(c);
 let nextReconnect=0,wonRetries=0,savedGame=false,attempts=0,retrying=false,storageOK=true,lastWrite='',lastBeat=0,lastMove=0;
 function validSeed(s){
  return s&&['order','digits','marks'].every(k=>Array.isArray(s[k])&&s[k].length===4&&new Set(s[k]).size===4&&s[k].every(v=>Number.isInteger(v)&&v>=0&&v<=(k==='digits'?9:3)))
@@ -426,9 +447,9 @@ document.addEventListener('visibilitychange',()=>{
 function lobby(){
  save();stopTransport();bags=[blank(),blank()];cut=0;retrying=savedGame=false;lastWrite=seq=buffer='';attempts=wonRetries=nextReconnect=0;room='';$('log').textContent='';$('say').value='';mode='lobby';f=fresh();seed=puzzle();holding=partnerHeld=false;pairedAt=0;
  players.forEach((p,i)=>Object.assign(p,{x:i?61:39,y:77,target:null,walk:false}));select(0);update();draw();
- modal('Blackwood • İngiltere, 1897','İki Mühür','<p>Lord Blackwood öldü. Malikânenin kapısı arkanızdan kilitlendi. İkinizin boynunda da aynı armanın bir yarısı var.</p><p class="fine">İki cihaz, iki oyuncu. Biriniz oda kursun, diğeriniz aynı oyun sayfasından kodla katılsın. İpuçlarını birbirinize anlatın ve birlikte kaçın. Kaldığınız yer bu tarayıcıya kaydedilir. Oda verileri şifrelenerek ortak bir test sunucusundan iletilir.</p><div class="line"><input id="joincode" maxlength="12" placeholder="Oda kodu" aria-label="Oda kodu" autocomplete="off" spellcheck="false"><button id="join">Katıl</button></div><div id="msg" role="status"></div>',[['Oda kur · Eliza',()=>start(0,'A'+Array.from(crypto.getRandomValues(new Uint8Array(11)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')),true],['Tek cihazda dene',()=>{mode='demo';update();close()}]]);
+ modal('Blackwood • İngiltere, 1897','İki Mühür','<p>Lord Blackwood öldü. Malikânenin kapısı arkanızdan kilitlendi. İkinizin boynunda da aynı armanın bir yarısı var.</p><p class="fine">İki cihaz, iki oyuncu. Biriniz oda kursun, diğeriniz aynı oyun sayfasından kodla katılsın. İpuçlarını birbirinize anlatın ve birlikte kaçın. Kaldığınız yer bu tarayıcıya kaydedilir. Oda verileri şifrelenerek ortak bir test sunucusundan iletilir.</p><div class="line"><input id="joincode" maxlength="6" placeholder="6 karakterli kod" aria-label="Oda kodu" autocomplete="off" spellcheck="false"><button id="join">Katıl</button></div><div id="msg" role="status"></div>',[['Oda kur · Eliza',()=>start(0,'A'+Array.from(crypto.getRandomValues(new Uint8Array(5)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')),true],['Tek cihazda dene',()=>{mode='demo';update();close()}]]);
  addSaves();
- $('join').onclick=()=>{const c=$('joincode').value.toUpperCase().trim();if(!validCode(c)){$('msg').textContent='12 karakterli oda kodunu gir.';return}const prev=records().find(v=>v.room===c&&v.role===1&&!v.f.won);if(prev)resume(prev);else start(1,c)};
+ $('join').onclick=()=>{const c=$('joincode').value.toUpperCase().trim();if(!validCode(c)){$('msg').textContent='6 karakterli oda kodunu gir.';return}const prev=records().find(v=>v.room===c&&v.role===1&&!v.f.won);if(prev)resume(prev);else start(1,c)};
  $('joincode').onkeydown=e=>{if(e.key==='Enter')$('join').click()}
 }
 function library(){if(window.mqtt)return Promise.resolve();return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js';s.onload=resolve;s.onerror=reject;document.head.append(s)})}
@@ -545,9 +566,10 @@ function modal(tag,title,body,actions=[]){
  const b=document.createElement('button');b.textContent=text;b.className=style?'primary':'';b.onclick=action;$('actions').append(b)}
  if($('grid')||$('volumes')||$('sketch'))panel.classList.add('wide');if(connected&&!f.won)putChat(panel);if(!panel.open)panel.showModal();panel.scrollTop=0;
 }
-const diary=()=>'<div class="note">“İkisini ayrı evlere yolladılar. Sarkaç, ancak şu sırayla uyanır.”<p style="font-size:24px">'+seed.order.map(x=>symbols[x]).join('　')+'</p>'+seed.order.map(x=>names[x]).join(' → ')+'</div>';
-const dial=()=>'<div class="note"><b>Sarkacın içindeki gravür</b><p>'+seed.marks.map((x,j)=>symbols[x]+' '+names[x]+' = '+seed.digits[j]).join('<br>')+'</p>Her işaret bir rakam.</div>';
-const frame='<div class="note">“Sandığın sırası saatten farklı. Ay, yıldız, güneş, yonca.”<p style="font-size:26px">☾　★　☀　♣</p></div>';
+function artifact(label,art,caption){return '<div class="artifact"><div class="artifact-label">'+label+'</div><div class="artifact-art '+art+'">'+(art==='paper-art'?'<div class="paper-lines"></div><i class="seal"></i>':art==='clock-art'?'<div class="gear">✦</div>'+seed.marks.map((x,j)=>'<div class="mark-card">'+symbols[x]+'<b>'+seed.digits[j]+'</b></div>').join(''):art==='portrait-art'?'<div class="portrait-silhouette"></div><div class="portrait-silhouette"></div><div class="portrait-symbols">'+seed.order.map(x=>symbols[x]).join('　')+'</div>':art==='tape-art'?'<div class="tape"><i class="reel"></i><i class="reel"></i></div><div class="wave"></div>':'')+'</div><div class="artifact-caption">'+caption+'</div></div>'}
+const diary=()=>artifact('El yazması · 14 Ekim 1879','paper-art','“İkisini ayrı evlere yolladılar. Sarkaç, ancak bu dört işaret doğru sırayla anılırsa uyanır.”')+'<div class="note"><b>Sayfa kenarındaki kabartma:</b><p style="font-size:27px;text-align:center;letter-spacing:.2em">'+seed.order.map(x=>symbols[x]).join('　')+'</p><p>Kurşun kalem izleri, sıranın soldan sağa okunacağını gösteriyor.</p></div>';
+const dial=()=>artifact('Pirinç sarkaç · İç mekanizma','clock-art','Dört kabartma işaretin yanında silinmiş olmayan rakamlar var. İşaretleri ve değerlerini not et.')+'<div class="note">Her sembol bir rakama karşılık geliyor. Sandığın sırasını bulmak için portredeki sembol dizisini kullan.</div>';
+const frame=artifact('Aile portresi · Gizli çerçeve','portrait-art','Çerçevenin altındaki dört kabartma, sandığın açılış sırasını gösteriyor.')+'<div class="note">Portredeki işaretleri sarkacın içindeki rakamlarla eşleştir. Saatin sırası sandığın sırası değildir.</div>';
 function inspect(i,j){
  if(!f.won&&j>=0)act(i);if(f.split&&!f.won)return investigate(i,j);
  if(f.won)return ending();
@@ -615,7 +637,7 @@ let sentAt=0,previous="";function network(){
 setInterval(network,220);
 const confession='<div class="note">“İki anahtarı ayırın. Sol geçit aile arşivinin kitaplarına, sağ geçit vasinin masasına çıkar. Kendi isminize bile güvenmeyin.”</div>';
 function reveal(){modal('Sandık · İki anahtar','Geçitlerin anahtarları',confession+'<p>İkiniz de ortadaki kapıya gidin. Eliza sol kanadı, Edmund sağ kanadı aynı anda açsın.</p>',[['Kapıya gitmek için odaya dön',close,true]])}
-function ending(){holding=false;partnerHeld=false;modal('Blackwood Malikânesi · 1897','Birlikte kaçtınız','<p>Kapı açıldı. Arthur’un sahte kimliklerle el koyduğu mirası geri alacak kanıtlar artık elinizde. İki kardeş ilk kez kendi soyadlarıyla gün ışığına çıktı.</p>',[['Salona bak',close],['Yeniden oyna',reset,true]])}
+function ending(){holding=false;partnerHeld=false;const recording='“Margaret’in çocukları hayattalar. Arthur onların isimlerini değiştirdi, mirası çaldı ve herkesi susturdu. İki madalyon birleştiğinde gerçek sicil ortaya çıkacak. Bu kaydı bulan kişi, Blackwood adını onlara geri versin.”';modal('Blackwood Malikânesi · 1897','Son kayıt',artifact('Birleştirilmiş kaset · Kayıt 01','tape-art','İki odada bulunan kayıt parçaları aynı kasetin iki yarısıydı. Bant artık tek parça.')+'<p class="fine">Kaseti dinlemeden önce bütün parçaların aynı olayı anlattığını fark ediyorsun. Kaydı oynatmak için aşağıya dokun.</p><div class="note" id="recording" hidden>'+recording+'</div>',[['Kaydı dinle',()=>{const el=$('recording');el.hidden=false;if('speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(recording);u.lang='tr-TR';speechSynthesis.speak(u)}},true],['Salona bak',close],['Yeniden oyna',()=>{if('speechSynthesis'in window)speechSynthesis.cancel();reset()},true]])}
 function lock(){
  modal('Pirinç sandık · Dört hane','Şifreyi girin','<div id="code"></div><div id="pad"></div><div id="msg" class="fine" role="status"></div>',[['Geri',close],['İpuçları',()=>notes(true)],['Sil',()=>digit('del')],['Aç',unlock,true]]);
  for(const n of '1234567890'){const b=document.createElement('button');b.textContent=n;b.onclick=()=>digit(n);$('pad').append(b)}digit('')
