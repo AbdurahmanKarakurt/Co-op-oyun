@@ -349,7 +349,7 @@ const symbols=['☾','★','☀','♣'],names=['Ay','Yıldız','Güneş','Yonca'
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function puzzle(){const order=shuffle([0,1,2,3]);if(order.join('')==='0123')order.reverse();return {order,digits:shuffle([2,4,5,7,9,3]).slice(0,4),marks:shuffle([0,1,2,3])}}
 let seed=puzzle();
-function answer(){return [0,1,2,3].map(n=>seed.digits[seed.marks.indexOf(n)]).join('')}
+function answer(){return seed.order.map(n=>seed.digits[seed.marks.indexOf(n)]).join('')}
 function send(m){if(connected&&link?.open)try{link.send(m)}catch{}}
 function sync(){save();send({type:'state',f,seed})}
 const milestones=[...chapterFlags,'journal','clock','portrait','box','won'];
