@@ -110,6 +110,11 @@ main:has(#chat:not([hidden])){width:min(100%,calc((100dvh - 235px)*1.777),1700px
 #passage{position:absolute;left:41%;top:13%;width:18%;height:48%;border:5px ridge #ad7743;border-radius:50% 50% 0 0/20% 20% 0 0;background:radial-gradient(ellipse at 50% 68%,#ffc773 0%,#7a492b 7%,#170e0c 18%,#070809 64%);box-shadow:0 0 32px #211008,inset 0 0 30px black;pointer-events:none;animation:open .85s ease-out}
 #passage:after{content:"";position:absolute;inset:70% 0 0;background:repeating-linear-gradient(#71472b 0 12%,#1b1511 13% 25%);clip-path:polygon(36% 0,64% 0,100% 100%,0 100%)}
 @keyframes open{from{transform:scaleX(.03)}}
+.object-zoom{position:relative;aspect-ratio:16/9;width:100%;margin:14px 0 16px;border:2px solid #9a774d;border-radius:5px;overflow:hidden;background-color:#17120e;background-repeat:no-repeat;box-shadow:inset 0 0 35px #000b,0 5px 18px #0008;cursor:zoom-in;touch-action:manipulation}
+.object-zoom:after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,#090807bb);pointer-events:none}
+.object-zoom-label{position:absolute;z-index:1;left:10px;bottom:9px;color:#f4dfbd;font:600 10px system-ui;letter-spacing:.14em;text-shadow:0 1px 4px #000}
+.object-zoom-hint{position:absolute;z-index:1;right:9px;top:8px;padding:5px 8px;border:1px solid #c9a87888;border-radius:3px;background:#100d0bcc;color:#f1d6a8;font:11px system-ui}
+.object-zoom.enlarged{background-size:440% 440%!important;cursor:zoom-out}
 #panel.wide{width:min(93vw,660px);padding:20px}
 #panel .small{font:13px/1.5 system-ui;color:#dec9ac}
 #panel textarea{display:block;width:100%;padding:12px;font:16px/1.5 Georgia;resize:vertical;background:#f4e1bc;color:#261a10}
@@ -161,6 +166,7 @@ const hallSpots=spots.slice();
 const chapterFlags=['split','atlas','letter','diagram','shelf','board','through0','through1','archive','ledger','evidence','hint0','hint1','hint2'];
 const blank=()=>({ink:[],note:'',order:[],tiles:[],mistakes:0,coat:0});
 let bags=[blank(),blank()],selected=0,sceneKey='',cut=0;
+let zoomFocus=-1;
 const chapter=()=>f.archive?3:f.split?2:1;
 const opened=i=>i?f.board:f.shelf;
 const background=()=>f.archive?'vault':f.split?(active?'study':'library'):'';
@@ -215,6 +221,7 @@ function act(i,take=false){
 }
 function pickup(key){f[key]=true;act(active,true);update();sync()}
 function investigate(i,j){
+ if(j>=0)zoomFocus=j;
  if(j<0)return tell('Biraz daha yaklaş.');
  if(f.archive){
  if(j===0||j===1){
@@ -546,7 +553,7 @@ function begin(){
 function message(i,s){const row=document.createElement('div');row.textContent=people[i]+' · '+s;$('log').append(row);if($('log').childElementCount>8)$('log').firstChild.remove();$('log').scrollTop=$('log').scrollHeight}
 $('chat').onsubmit=e=>{e.preventDefault();const v=$('say').value.trim();if(v&&connected){send({type:'chat',text:v});message(active,v);$('say').value=''}$('say').blur()};
 function select(i){active=i;for(let j=0;j<2;j++)for(const name of ['profile','p'])$(name+j).classList.toggle('sel',j===i)}
-function tell(s){clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,3400)}
+function tell(s){zoomFocus=-1;clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,3400)}
 function near(i){const p=players[i];return spots.findIndex(s=>Math.hypot(s[6]-p.x,(s[7]-p.y)*.5625)<8.7)}
 function stage(){return f.won?4:f.box?3:f.clock?2:1}
 function update(){
@@ -561,8 +568,20 @@ function update(){
 function putChat(dst){dst.append($('log'),$('chat'))}
 function close(){putChat(document.querySelector('main'));panel.close();keys.clear()}
 function modal(tag,title,body,actions=[]){
+ const focus=zoomFocus;zoomFocus=-1;
  keys.clear();$('toast').hidden=true;
  putChat(document.querySelector('main'));panel.className='';panel.innerHTML='<div class="tag">'+tag+'</div><h2>'+title+'</h2>'+body+'<div class="line" id="actions"></div>';
+ if(focus>=0){
+ const spot=spots[focus],view=document.createElement('div');
+ view.className='object-zoom';view.setAttribute('role','button');view.setAttribute('tabindex','0');view.setAttribute('aria-label','Nesne yakın planını büyüt veya küçült');
+ view.innerHTML='<span class="object-zoom-hint">Büyütmek için dokun</span><span class="object-zoom-label">YAKIN PLAN · '+(spot?.[0]||'NESNE').toLocaleUpperCase('tr-TR')+'</span>';
+ view.style.backgroundImage=getComputedStyle(hall).backgroundImage;
+ view.style.backgroundSize='300% 300%';
+ view.style.backgroundPosition=(spot?spot[1]+spot[3]/2:50)+'% '+(spot?spot[2]+spot[4]/2:50)+'%';
+ const toggle=()=>{view.classList.toggle('enlarged');view.querySelector('.object-zoom-hint').textContent=view.classList.contains('enlarged')?'Geri dönmek için dokun':'Büyütmek için dokun'};
+ view.addEventListener('click',toggle);view.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}});
+ panel.querySelector('h2').after(view);
+ }
  for(const [text,action,style] of actions.length?actions:[['Odaya dön',close,true]]){
  const b=document.createElement('button');b.textContent=text;b.className=style?'primary':'';b.onclick=action;$('actions').append(b)}
  if($('grid')||$('volumes')||$('sketch'))panel.classList.add('wide');if(connected&&!f.won)putChat(panel);if(!panel.open)panel.showModal();panel.scrollTop=0;
@@ -572,6 +591,7 @@ const diary=()=>artifact('El yazması · 14 Ekim 1879','paper-art','“İkisini 
 const dial=()=>artifact('Pirinç sarkaç · İç mekanizma','clock-art','Dört kabartma işaretin yanında silinmiş olmayan rakamlar var. İşaretleri ve değerlerini not et.')+'<div class="note">Her sembol bir rakama karşılık geliyor. Sandığın sırasını bulmak için portredeki sembol dizisini kullan.</div>';
 const frame=artifact('Aile portresi · Gizli çerçeve','portrait-art','Çerçevenin altındaki dört kabartma, sandığın açılış sırasını gösteriyor.')+'<div class="note">Portredeki işaretleri sarkacın içindeki rakamlarla eşleştir. Saatin sırası sandığın sırası değildir.</div>';
 function inspect(i,j){
+ if(j>=0)zoomFocus=j;
  if(!f.won&&j>=0)act(i);if(f.split&&!f.won)return investigate(i,j);
  if(f.won)return ending();
  if(j<0)return tell(people[i]+' bir eşyaya biraz daha yaklaşmalı.');
