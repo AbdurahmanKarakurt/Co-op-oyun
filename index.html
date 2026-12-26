@@ -360,7 +360,7 @@ const symbols=['☾','★','☀','♣'],names=['Ay','Yıldız','Güneş','Yonca'
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function puzzle(){const order=shuffle([0,1,2,3]);if(order.join('')==='0123')order.reverse();let journalOrder=shuffle([0,1,2,3]);if(journalOrder.join('')===order.join(''))journalOrder.push(journalOrder.shift());return {order,journalOrder,digits:shuffle([2,4,5,7,9,3]).slice(0,4),marks:shuffle([0,1,2,3])}}
 let seed=puzzle();
-function journalOrder(){if(Array.isArray(seed.journalOrder)&&seed.journalOrder.length===4)return seed.journalOrder;const order=seed.order.slice();order.push(order.shift());return order}
+function journalOrder(){const order=Array.isArray(seed.journalOrder)&&seed.journalOrder.length===4?seed.journalOrder.slice():seed.order.slice();if(order.join('')===seed.order.join(''))order.push(order.shift());return order}
 function symbolDigits(){return Object.fromEntries(seed.marks.map((symbol,index)=>[symbol,seed.digits[index]]))}
  function answer(){const values=symbolDigits();return seed.order.map(symbol=>values[symbol]).join('')}
 function send(m){if(connected&&link?.open)try{link.send(m)}catch{}}
