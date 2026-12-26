@@ -330,7 +330,7 @@ function hints(){
 }
 function inventory(){
  const i=active,list=i?[[f.clock,'Sarkaç',dialView],[f.letter,'Zarf',()=>letter(false)],[f.evidence,'İtiraf ve anahtar',()=>documentView(1)]]:[[f.journal,'Günlük',()=>inspect(0,0)],[f.atlas,'Katalog',()=>atlas(0)],[f.diagram,'Kroki',()=>chart()],[f.ledger,'Sicil ve anahtar',()=>documentView(0)]];
- if(f.box)list.push([true,'Geçit anahtarı',reveal]);if(i===0&&f.portrait)list.push([true,'Çerçeve',()=>modal('Portre','Çerçeve',frame)]);const items=list.filter(a=>a[0]).map(a=>a.slice(1));
+ if(f.box)list.push([true,'Geçit anahtarı',reveal]);if(i===0&&f.portrait)list.push([true,'Çerçeve',()=>modal('Portre','Çerçeve',frame())]);const items=list.filter(a=>a[0]).map(a=>a.slice(1));
  modal(people[i]+' · Kişisel eşyalar','Çanta','<p>'+(items.length?'İncelemek için bir eşya seç.':'Henüz bir eşya almadın.')+'</p>',[...items,['Kıyafet',closet],['Kapat',close,true]])
 }
 function closet(){modal(people[active]+' · Gardırop','Kıyafet seç','<p>Karakterinin renklerini değiştir.</p>',[['Orijinal',()=>wear(0)],['Gece',()=>wear(1)],['Sonbahar',()=>wear(2)],['Kapat',close]])}
@@ -584,7 +584,7 @@ panel.addEventListener('click',e=>{const art=e.target.closest('.artifact-art');i
 panel.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('artifact-art')){e.preventDefault();e.target.click()}});
 const diary=()=>artifact('El yazması · 14 Ekim 1879','paper-art','“İkisini ayrı evlere yolladılar. Sarkaç, ancak bu dört işaret doğru sırayla anılırsa uyanır.”')+'<div class="note"><b>Sayfa kenarındaki kabartma:</b><p style="font-size:27px;text-align:center;letter-spacing:.2em">'+seed.order.map(x=>symbols[x]).join('　')+'</p><p>Kurşun kalem izleri, sıranın soldan sağa okunacağını gösteriyor.</p></div>';
 const dial=()=>artifact('Pirinç sarkaç · İç mekanizma','clock-art','Dört kabartma işaretin yanında silinmiş olmayan rakamlar var. İşaretleri ve değerlerini not et.')+'<div class="note">Her sembol bir rakama karşılık geliyor. Sandığın sırasını bulmak için portredeki sembol dizisini kullan.</div>';
-const frame=artifact('Aile portresi · Gizli çerçeve','portrait-art','Çerçevenin altındaki dört kabartma, sandığın açılış sırasını gösteriyor.')+'<div class="note">Portredeki işaretleri sarkacın içindeki rakamlarla eşleştir. Saatin sırası sandığın sırası değildir.</div>';
+const frame=()=>artifact('Aile portresi · Gizli çerçeve','portrait-art','Çerçevenin altındaki dört kabartma, sandığın açılış sırasını gösteriyor.')+'<div class="note">Portredeki işaretleri sarkacın içindeki rakamlarla eşleştir. Saatin sırası sandığın sırası değildir.</div>';
 function inspect(i,j){
  if(!f.won&&j>=0)act(i);if(f.split&&!f.won)return investigate(i,j);
  if(f.won)return ending();
@@ -599,7 +599,7 @@ function inspect(i,j){
  if(j===1){
  if(!f.clock)return tell('Çerçeve sıkışmış. Saatin sarkacına bağlı bir tel var.');
  if(i!==0)return tell('Eliza’nın madalyonu çerçevedeki oyuğa uyuyor.');
- f.portrait=true;update();sync();return modal('Eliza · Lord Arthur','Çerçevedeki gizli bölme',frame+'<p>Madalyonum, Edmund’unkiyle aynı aile armasının bir parçası. Arka yüzde doğum tarihim kazılı. 14 Ekim 1879.</p>')}
+ f.portrait=true;update();sync();return modal('Eliza · Lord Arthur','Çerçevedeki gizli bölme',frame()+'<p>Madalyonum, Edmund’unkiyle aynı aile armasının bir parçası. Arka yüzde doğum tarihim kazılı. 14 Ekim 1879.</p>')}
  if(j===4){
  if(f.box)return reveal();
  if(!f.clock||!f.portrait)return tell('Önce saati çalıştırın ve portreyi inceleyin.');
@@ -625,7 +625,7 @@ function mechanism(){
 function dialView(){modal('Edmund · Saat','Sarkacın içi','<p>“14 Ekim 1879… Bu benim doğum tarihim. Burada neden adım yazıyor?”</p>'+dial()+'<p class="fine">Eliza portredeki sırayı bulsun. Ona işaretlerin değerlerini söyle.</p>')}
 function unlock(){if(buffer===answer()){buffer='';f.box=true;update();sync();reveal()}else{const full=buffer.length===4;if(full){buffer='';digit('')}$('msg').textContent=full?'Kilit açılmadı. Portredeki sırayı kontrol edin.':'Dört haneyi de doldurun.'}}
 function notes(back=false){
- const body=(active===0?(f.journal?diary():'')+(f.portrait?frame:''):(f.clock?dial():''))+(f.box?confession:'');
+ const body=(active===0?(f.journal?diary():'')+(f.portrait?frame():''):(f.clock?dial():''))+(f.box?confession:'');
  modal(people[active]+' · Kişisel defter','Buldukların',body||'<p>Henüz bir ipucu kaydetmedin. '+(active?'Saati incele.':'Günlüğü oku.')+'</p>',[[back?'Şifreye dön':'Odaya dön',back?lock:close,true]])}
 function hint(){const list=stage()===1?['Eliza soldaki günlüğü okusun. Edmund sağdaki saate baksın.','Eliza sembol isimlerini soldan sağa söylesin. Edmund saatte aynı sırayla düğmelere bassın.']:stage()===2?['Eliza portredeki sırayı, Edmund sarkaçtaki sayıları paylaşsın.','Saatteki sırayı unutun. Portredeki her simgeyi sarkaçtaki rakamıyla değiştirin.','İlk iki rakam '+answer().slice(0,2)+'. Son iki işareti aynı yöntemle bulun.']:['Kapıya aynı anda tıklayın ya da kapının önünde birlikte E tuşuna basın. Kolları bırakmadan bir saniye bekleyin.'];let k=0;function next(){modal('Yardım · '+(k+1)+' / '+list.length,'İpucu','<p>'+list[k]+'</p>',[['Kapat',close],...(k+1<list.length?[['Bir ipucu daha',()=>{k++;next()},true]]:[])])}next()}
 function reset(){lobby()}
