@@ -354,16 +354,23 @@ let f=fresh(),active=0,keys=new Set(),timer,buffer='',seq='',room='',link=null,c
 const players=[{x:39,y:77},{x:61,y:77}];
 const symbols=['☾','★','☀','♣'],names=['Ay','Yıldız','Güneş','Yonca'];
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function puzzle(){const order=shuffle([0,1,2,3]);if(order.join('')==='0123')order.reverse();return {order,digits:shuffle([2,4,5,7,9,3]).slice(0,4),marks:shuffle([0,1,2,3])}}
+function puzzle(){const order=shuffle([0,1,2,3]);if(order.join('')==='0123')order.reverse();const diary=shuffle([0,1,2,3]);let portrait=shuffle([0,1,2,3]);while(portrait.join('')===diary.join(''))portrait=shuffle([0,1,2,3]);return {order,diary,portrait,digits:shuffle([2,4,5,7,9,3]).slice(0,4),marks:shuffle([0,1,2,3])}}
 let seed=puzzle();
-function answer(){return seed.order.map(n=>seed.digits[seed.marks.indexOf(n)]).join('')}
+function answer(){return seed.portrait.map(n=>seed.digits[seed.marks.indexOf(n)]).join('')}
 function send(m){if(connected&&link?.open)try{link.send(m)}catch{}}
 function sync(){save();send({type:'state',f,seed})}
 const milestones=[...chapterFlags,'journal','clock','portrait','box','won'];
 const prefix='blackwood.duo.v3.',validCode=c=>typeof c==='string'&&/^[AB](?:[A-HJ-NP-Z2-9]{5}|[A-HJ-NP-Z2-9]{11})$/.test(c);
 let nextReconnect=0,wonRetries=0,savedGame=false,attempts=0,retrying=false,storageOK=true,lastWrite='',lastBeat=0,lastMove=0;
 function validSeed(s){
- return s&&['order','digits','marks'].every(k=>Array.isArray(s[k])&&s[k].length===4&&new Set(s[k]).size===4&&s[k].every(v=>Number.isInteger(v)&&v>=0&&v<=(k==='digits'?9:3)))
+ const valid=(a)=>Array.isArray(a)&&a.length===4&&new Set(a).size===4&&a.every(v=>Number.isInteger(v)&&v>=0&&v<=3);
+ return s&&valid(s.order)&&valid(s.marks)&&Array.isArray(s.digits)&&s.digits.length===4&&s.digits.every(v=>Number.isInteger(v)&&v>=0&&v<=9)&&(!s.diary||valid(s.diary))&&(!s.portrait||valid(s.portrait))
+}
+function normalizeSeed(s){
+ const diary=Array.isArray(s.diary)?s.diary.slice():s.order.slice();
+ let portrait=Array.isArray(s.portrait)?s.portrait.slice():[...diary.slice(1),diary[0]];
+ if(portrait.join('')===diary.join(''))portrait=[...portrait.slice(1),portrait[0]];
+ return {...s,diary,portrait}
 }
 function records(){
  try{return Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>{
@@ -385,8 +392,9 @@ function save(){
 // Reconcile only snapshots belonging to the exact same puzzle.
 function mergeState(m){
  if(!m?.f||!validSeed(m.seed))return false;
- if(!savedGame&&active===1)seed=m.seed;
- if(['order','digits','marks'].some(k=>seed[k].join()!==m.seed[k].join()))return false;
+ const remoteSeed=normalizeSeed(m.seed);
+ if(!savedGame&&active===1)seed=remoteSeed;
+ if(['order','digits','marks','diary','portrait'].some(k=>seed[k].join()!==remoteSeed[k].join()))return false;
  const old={...f};
  for(const k of milestones)if(m.f[k]===true)f[k]=true;
  if(f.clock)seq='';if(f.box)buffer='';
@@ -406,7 +414,7 @@ function mergeState(m){
 }
 function resume(v){
  if(!v)return;
- bags[v.role]=Object.assign(blank(),v.bag||{});seed=v.seed;f=fresh();for(const k of milestones)f[k]=v.f[k]===true;
+ bags[v.role]=Object.assign(blank(),v.bag||{});seed=normalizeSeed(v.seed);f=fresh();for(const k of milestones)f[k]=v.f[k]===true;
  const p=players[v.role];if(Number.isFinite(v.x)&&Number.isFinite(v.y))Object.assign(p,{x:Math.max(17,Math.min(83,v.x)),y:Math.max(51,Math.min(93,v.y)),dir:v.dir===-1?-1:1});
  seq=/^[0-3]{0,4}$/.test(v.seq)?v.seq:'';buffer=/^[0-9]{0,4}$/.test(v.buffer)?v.buffer:'';
  savedGame=true;start(v.role,v.room)
@@ -586,8 +594,8 @@ function modal(tag,title,body,actions=[]){
  const b=document.createElement('button');b.textContent=text;b.className=style?'primary':'';b.onclick=action;$('actions').append(b)}
  if($('grid')||$('volumes')||$('sketch'))panel.classList.add('wide');if(connected&&!f.won)putChat(panel);if(!panel.open)panel.showModal();panel.scrollTop=0;
 }
-function artifact(label,art,caption){return '<div class="artifact"><div class="artifact-label">'+label+'</div><div class="artifact-art '+art+'">'+(art==='paper-art'?'<div class="paper-lines"></div><i class="seal"></i>':art==='clock-art'?'<div class="gear">✦</div>'+seed.marks.map((x,j)=>'<div class="mark-card">'+symbols[x]+'<b>'+seed.digits[j]+'</b></div>').join(''):art==='portrait-art'?'<div class="portrait-silhouette"></div><div class="portrait-silhouette"></div><div class="portrait-symbols">'+seed.order.map(x=>symbols[x]).join('　')+'</div>':art==='tape-art'?'<div class="tape"><i class="reel"></i><i class="reel"></i></div><div class="wave"></div>':'')+'</div><div class="artifact-caption">'+caption+'</div></div>'}
-const diary=()=>artifact('El yazması · 14 Ekim 1879','paper-art','“İkisini ayrı evlere yolladılar. Sarkaç, ancak bu dört işaret doğru sırayla anılırsa uyanır.”')+'<div class="note"><b>Sayfa kenarındaki kabartma:</b><p style="font-size:27px;text-align:center;letter-spacing:.2em">'+seed.order.map(x=>symbols[x]).join('　')+'</p><p>Kurşun kalem izleri, sıranın soldan sağa okunacağını gösteriyor.</p></div>';
+function artifact(label,art,caption){return '<div class="artifact"><div class="artifact-label">'+label+'</div><div class="artifact-art '+art+'">'+(art==='paper-art'?'<div class="paper-lines"></div><i class="seal"></i>':art==='clock-art'?'<div class="gear">✦</div>'+seed.marks.map((x,j)=>'<div class="mark-card">'+symbols[x]+'<b>'+seed.digits[j]+'</b></div>').join(''):art==='portrait-art'?'<div class="portrait-silhouette"></div><div class="portrait-silhouette"></div><div class="portrait-symbols">'+seed.portrait.map(x=>symbols[x]).join('　')+'</div>':art==='tape-art'?'<div class="tape"><i class="reel"></i><i class="reel"></i></div><div class="wave"></div>':'')+'</div><div class="artifact-caption">'+caption+'</div></div>'}
+const diary=()=>artifact('El yazması · 14 Ekim 1879','paper-art','“İkisini ayrı evlere yolladılar. Sarkaç, ancak bu dört işaret doğru sırayla anılırsa uyanır.”')+'<div class="note"><b>Sayfa kenarındaki kabartma:</b><p style="font-size:27px;text-align:center;letter-spacing:.2em">'+seed.diary.map(x=>symbols[x]).join('　')+'</p><p>Kurşun kalem izleri, sıranın soldan sağa okunacağını gösteriyor.</p></div>';
 const dial=()=>artifact('Pirinç sarkaç · İç mekanizma','clock-art','Dört kabartma işaretin yanında silinmiş olmayan rakamlar var. İşaretleri ve değerlerini not et.')+'<div class="note">Her sembol bir rakama karşılık geliyor. Sandığın sırasını bulmak için portredeki sembol dizisini kullan.</div>';
 const frame=artifact('Aile portresi · Gizli çerçeve','portrait-art','Çerçevenin altındaki dört kabartma, sandığın açılış sırasını gösteriyor.')+'<div class="note">Portredeki işaretleri sarkacın içindeki rakamlarla eşleştir. Saatin sırası sandığın sırası değildir.</div>';
 function inspect(i,j){
@@ -624,7 +632,7 @@ function mechanism(){
  symbols.forEach((sym,k)=>{const b=document.createElement('button');b.innerHTML='<big>'+sym+'</big><br>'+names[k];b.onclick=()=>{
  if(!f.journal){$('msg').textContent='Eliza önce günlüğü açmalı.';return}
  if(seq.length>=4)seq='';seq+=k;save();$('code').textContent=[...seq].map(x=>symbols[x]).join(' ')+' _'.repeat(4-seq.length);$('msg').textContent='';
- if(seq.length===4){if(seq!==seed.order.join('')){$('msg').textContent='Sarkaç kıpırdamadı. Sırayı tekrar dene.';return}
+ if(seq.length===4){if(seq!==seed.diary.join('')){$('msg').textContent='Sarkaç kıpırdamadı. Sırayı tekrar dene.';return}
  seq='';f.clock=true;update();sync();dialView()}
  };$('symbols').append(b)})
 }
