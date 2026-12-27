@@ -254,9 +254,13 @@ function checkPass(){
 }
 const titles=['Kuzgun','Fener','Kum Saati','Sarmaşık','Pusula','Meşe','Anahtar','Hilal'];
 const runes=['VI','III','VIII','II','V','I','IV','VII'];
-function libraryOrder(){
+function libraryRawOrder(){
  const shift=seed.digits[0]%8,step=seed.order[0]*2+1;
  return Array.from({length:6},(_,n)=>(shift+n*step)%8)
+}
+function libraryOrder(){
+ const raw=libraryRawOrder();
+ return [3,0,5,2,1,4].map(n=>raw[n])
 }
 function atlas(n){
  const pages=['<p>Bir yaprak diğerlerine yapışmış. Kapaktaki kuzgun, kitaplığın üzerindeki oymayla aynı.</p>',... [0,4].map(k=>'<div class="note">'+titles.slice(k,k+4).map((name,j)=>runes[k+j]+'　·　'+name).join('<br>')+'</div>'),'<p>“Ciltleri, mektuptaki seferlerin tarih sırasına göre çek. Önce en eski sefer.”</p>'];
@@ -267,7 +271,7 @@ function drawer(){
  modal('Çalışma odası','Ceviz yazı masası','<p>Ortadaki çekmecenin kulpu, diğerlerinden daha parlak.</p>',[['Geri',close],['Çekmeceyi aç',()=>modal('Çekmece','Mühürlü zarf','<div class="note">Kütüphaneciye teslim edilecek.</div>',[['Geri',close],['Zarfı al',()=>{pickup('letter');letter(false)},true]]),true]])
 }
 function letter(back){
- const years=[1841,1849,1856,1863,1871,1878],order=libraryOrder();
+ const years=[1841,1849,1856,1863,1871,1878],order=libraryRawOrder();
  modal('Edmund · Sefer defteri',back?'Arka yüz':'Kütüphaneciye',back?'<div class="note">'+[3,0,5,2,1,4].map(n=>years[n]+'　—　Cilt '+runes[order[n]]).join('<br>')+'</div>':'<p>“Altı sefer, altı cilt. Sayıların ne olduğunu kütüphanedeki katalog açıklıyor. Mektubun arkasına tarihleri yazdım.”</p>',[['Kapat',close],['Belgeyi çevir',()=>letter(!back),true]])
 }
 function wrong(){
